@@ -17,7 +17,6 @@ venv/
 
 # Generated output
 /cache/
-/models/model.pth
 
 # Unused files kept on this PC only
 /archive/

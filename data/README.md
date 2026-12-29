@@ -82,3 +82,6 @@ The battery cells are cycled in groups of three cells in series. The scenarios f
 * AC22, AC23, AC24: Realistic ripple cycling
 * AC25, AC26, AC27: Realistic ripple cycling
 
+# Files in samples/
+* `lab_checkups.csv`: one row per capacity check-up from the SiCWell dataset above. Cells with the same `test_group` were aged under the same conditions.
+* `bmw_i3_trips.csv`: distance, energy and average outside temperature of 66 BMW i3 trips. Built from the `Dataset/` folder next to this project. Four of the 70 trips are left out: two include fast charging, and in two the current does not match the charge used.

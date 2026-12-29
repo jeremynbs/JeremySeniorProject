@@ -1,58 +1,81 @@
+"""Forecast battery state of health (SOH) from past capacity check-ups."""
 import numpy as np
-import torch
-import torch.nn.functional as F
-from torch_geometric.data import Data
-from torch_geometric.nn import GCNConv
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.model_selection import LeaveOneGroupOut, cross_val_predict
 
-REQUIRED_COLUMNS = ['soh', 'temp_min', 'temp_max']
-
-
-class TemporalGNN(torch.nn.Module):
-    def __init__(self, in_channels, hidden_channels=64, out_channels=1):
-        super().__init__()
-        self.conv1 = GCNConv(in_channels, hidden_channels)
-        self.conv2 = GCNConv(hidden_channels, out_channels)
-
-    def forward(self, x, edge_index):
-        x = F.relu(self.conv1(x, edge_index))
-        return self.conv2(x, edge_index)
+CHECKUPS_CSV = './data/samples/lab_checkups.csv'
+MAX_HORIZON = 180  # days ahead covered by the training pairs
+FEATURES = ['horizon', 'soh', 'recent_rate', 'average_rate', 'age', 'recent_loss', 'average_loss']
+RISES_WITH_LOSS = ['horizon', 'recent_loss', 'average_loss']
 
 
-def normalize(arr):
-    """Scale an array to [-1, 1]. A constant array becomes zeros."""
-    arr_min, arr_max = np.min(arr), np.max(arr)
-    if arr_max == arr_min:
-        return np.zeros_like(arr)
-    return 2 * (arr - arr_min) / (arr_max - arr_min) - 1
+def to_history(df):
+    """Check a table with date and capacity_ah columns. Return age in days and SOH per check-up."""
+    missing = [col for col in ('date', 'capacity_ah') if col not in df.columns]
+    if missing:
+        raise ValueError(f"Missing columns: {', '.join(missing)}")
+    history = pd.DataFrame({
+        'date': pd.to_datetime(df['date'], errors='coerce'),
+        'capacity_ah': pd.to_numeric(df['capacity_ah'], errors='coerce'),
+    })
+    if history.isna().any(axis=None) or (history['capacity_ah'] <= 0).any() or np.isinf(history['capacity_ah']).any():
+        raise ValueError("Every row needs a valid date and a capacity above 0.")
+    history = history.sort_values('date')
+    if len(history) < 2 or history['date'].duplicated().any():
+        raise ValueError("At least two check-ups on different dates are needed, one per date.")
+    history['age'] = (history['date'] - history['date'].iloc[0]).dt.days
+    history['soh'] = history['capacity_ah'] / history['capacity_ah'].iloc[0]
+    return history.reset_index(drop=True)
 
 
-def to_graph_data(df):
-    """Turn each row into a graph node, linked to the row after it."""
-    features = df.drop(columns=REQUIRED_COLUMNS)
-    x = np.array([normalize(features[col].values) for col in features.columns]).T
-    return Data(
-        x=torch.tensor(x, dtype=torch.float),
-        edge_index=torch.tensor([[i, i + 1] for i in range(len(df) - 1)]).t().contiguous(),
-        y=torch.tensor(df['soh'].to_numpy(), dtype=torch.float).view(-1, 1),
+def features(history, i, horizon):
+    """Describe check-up i, using only what was known by then."""
+    age, soh = history['age'], history['soh']
+    recent_rate = (soh[i - 1] - soh[i]) / (age[i] - age[i - 1])
+    average_rate = (1 - soh[i]) / age[i]
+    return {
+        'horizon': horizon,
+        'soh': soh[i],
+        'recent_rate': recent_rate,
+        'average_rate': average_rate,
+        'age': age[i],
+        'recent_loss': recent_rate * horizon,  # loss if this rate continues
+        'average_loss': average_rate * horizon,
+    }
+
+
+def training_pairs(checkups):
+    """Pair each check-up with every later one of the same cell, up to MAX_HORIZON days ahead."""
+    rows = []
+    for _, cell in checkups.groupby('cell'):
+        if len(cell) < 3:
+            continue
+        history = to_history(cell)
+        for i in range(1, len(history)):
+            for j in range(i + 1, len(history)):
+                horizon = history['age'][j] - history['age'][i]
+                if horizon <= MAX_HORIZON:
+                    rows.append({**features(history, i, horizon),
+                                 'loss': history['soh'][i] - history['soh'][j],
+                                 'test_group': cell['test_group'].iloc[0]})
+    return pd.DataFrame(rows)
+
+
+def new_model():
+    return HistGradientBoostingRegressor(
+        loss='absolute_error', learning_rate=0.05, max_iter=150, min_samples_leaf=50, random_state=0,
+        monotonic_cst=[int(name in RISES_WITH_LOSS) for name in FEATURES],
     )
 
 
-def load_model(model_path, in_channels):
-    model = TemporalGNN(in_channels)
-    model.load_state_dict(torch.load(model_path, map_location='cpu', weights_only=True))
-    model.eval()
-    return model
+def cross_validate(pairs):
+    """Predict each pair with a model that never saw its test group."""
+    return cross_val_predict(new_model(), pairs[FEATURES], pairs['loss'], groups=pairs['test_group'], cv=LeaveOneGroupOut())
 
 
-def future_forecast(model, graph_data, days):
-    """Predict SOH day by day, starting from the last row."""
-    current_x = graph_data.x[-1:]
-    edge_index = torch.tensor([[0], [0]])  # single node linked to itself
-    predictions = []
-    with torch.no_grad():
-        for _ in range(days):
-            prediction = model(current_x, edge_index).item()
-            predictions.append(prediction)
-            # shortcut: the prediction replaces every input feature, so the forecast is not realistic; upgrade when the model is rebuilt
-            current_x = torch.full_like(current_x, prediction)
-    return predictions
+def forecast(model, history, horizons):
+    """Predict SOH at each horizon (days after the last check-up)."""
+    rows = pd.DataFrame([features(history, len(history) - 1, h) for h in horizons])[FEATURES]
+    loss = np.maximum.accumulate(np.maximum(model.predict(rows), 0))  # health does not recover
+    return history['soh'].iloc[-1] - loss

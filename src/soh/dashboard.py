@@ -1,47 +1,65 @@
+import numpy as np
 import pandas as pd
 import plotly.graph_objs as go
 import streamlit as st
 
-from pipeline import REQUIRED_COLUMNS, future_forecast, load_model, to_graph_data
+from pipeline import CHECKUPS_CSV, FEATURES, cross_validate, forecast, new_model, to_history, training_pairs
 
-MODEL_PATH = './models/GNN_model.pth'
-HORIZONS = {30: 'blue', 60: 'red', 120: 'green'}  # days: line color
+HORIZONS = [30, 60, 120]
+EXAMPLE_CELL = 'AC01'
 
 
-def plot_forecast(forecast):
+@st.cache_resource
+def load_model():
+    """Train on all cells. Also return the 80th percentile error at each horizon, from unseen test groups."""
+    pairs = training_pairs(pd.read_csv(CHECKUPS_CSV))
+    errors = np.abs(cross_validate(pairs) - pairs['loss'])
+    margins = [errors[pairs['horizon'].between(h - 15, h + 15)].quantile(0.8) for h in HORIZONS]
+    return new_model().fit(pairs[FEATURES], pairs['loss']), margins
+
+
+@st.cache_data
+def example_csv():
+    checkups = pd.read_csv(CHECKUPS_CSV)
+    example = checkups[checkups['cell'] == EXAMPLE_CELL].head(6)
+    return example[['date', 'capacity_ah']].to_csv(index=False)
+
+
+def plot_forecast(history, soh, margins):
+    last = history.iloc[-1]
+    dates = [last['date'] + pd.Timedelta(days=h) for h in HORIZONS]
     fig = go.Figure()
-    for days, color in HORIZONS.items():
-        fig.add_trace(go.Scatter(x=list(range(days)), y=forecast[:days], mode='lines', name=f'{days}-Day Forecast', line=dict(color=color)))
-    fig.update_layout(
-        title="Forecasted SOH Values for Future Days",
-        xaxis_title="Days",
-        yaxis_title="Forecasted SOH Value",
-        height=500,
-        width=900,
-        showlegend=True
-    )
+    fig.add_trace(go.Scatter(x=history['date'], y=history['soh'] * 100, mode='lines+markers', name='Measured'))
+    fig.add_trace(go.Scatter(x=[last['date'], *dates], y=[last['soh'] * 100, *soh * 100], mode='lines+markers', name='Forecast',
+                             line=dict(dash='dash'), error_y=dict(array=[0, *np.array(margins) * 100])))
+    fig.update_layout(xaxis_title="Date", yaxis_title="State of health (%)")
     return fig
 
 
 def main():
     st.title('SOH Prediction Dashboard')
-    st.write('This dashboard allows you to predict the State of Health (SOH) of a battery using machine learning algorithms based on historical data.')
-    file = st.file_uploader('Upload Data', type=['csv'])
-    st.write('Data Template download link: [Data Template](https://drive.google.com/file/d/1acrx0URN91hMCJeQDR1_3e4Lxf0Kcyy2/view?usp=sharing)')
+    st.write('Forecast battery state of health (SOH) from past capacity check-ups. The first check-up counts as 100 %.')
+    st.download_button('Download example file', example_csv(), 'example_checkups.csv', 'text/csv')
+    file = st.file_uploader('Upload check-ups (CSV with columns date and capacity_ah)', type=['csv'])
     if file is None:
         return
 
-    df = pd.read_csv(file)
-    st.write("Data Summary:", df.describe())
-
-    missing_columns = [col for col in REQUIRED_COLUMNS if col not in df.columns]
-    if missing_columns:
-        st.error(f"Missing columns: {', '.join(missing_columns)}")
+    try:
+        history = to_history(pd.read_csv(file))
+    except ValueError as error:
+        st.error(str(error))
         return
 
-    graph_data = to_graph_data(df)
-    model = load_model(MODEL_PATH, in_channels=graph_data.x.shape[1])
-    st.plotly_chart(plot_forecast(future_forecast(model, graph_data, max(HORIZONS))))
+    model, margins = load_model()
+    soh = forecast(model, history, HORIZONS)
+    st.plotly_chart(plot_forecast(history, soh, margins))
+    st.table(pd.DataFrame({
+        'Days ahead': HORIZONS,
+        'Forecast SOH (%)': [f'{value * 100:.1f}' for value in soh],
+        'Typical error (points)': [f'± {margin * 100:.1f}' for margin in margins],
+    }).set_index('Days ahead'))
+    st.caption('In tests on unseen lab cells, about 80 % of errors were within the typical error. '
+               'The model learned from lab cells aged faster than normal, so it is not validated for batteries in cars.')
 
 
 if __name__ == '__main__':
