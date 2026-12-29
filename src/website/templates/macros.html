@@ -1,0 +1,4 @@
+{# The outline is the capacity when new. The hatched part is lost. The pale band is the usual forecast error. #}
+{% macro battery(value, kind='measured', margin=0, upright=False) %}
+<span class="battery {{ kind }}{% if upright %} upright{% endif %}" style="--value: {{ [[value, 0]|max, 100]|min }}; --margin: {{ margin }}" aria-hidden="true"><span class="cell"><i class="fill"></i><i class="band"></i></span></span>
+{% endmacro %}

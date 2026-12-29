@@ -1,0 +1,50 @@
+{% set icons = {
+  'home': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  'battery_health': '<path d="M10 14v-4M6 14v-4M22 14v-4"/><rect x="2" y="6" width="16" height="12" rx="2"/>',
+  'range_planner': '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  'metrics': '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
+} %}{# Icons: Lucide, ISC license #}
+{% set research = [('metrics', 'Metrics'), ('method', 'Method'), ('ev_batteries', 'EV Batteries'), ('about', 'About')] %}
+{% set in_research = request.endpoint in ['metrics', 'method', 'ev_batteries', 'about'] %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{% endblock %} | EV Battery Health</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+  <script src="{{ url_for('static', filename='site.js') }}" defer></script>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="topbar glass">
+    <a class="brand" href="{{ url_for('home') }}">EV Battery Health</a>
+    <nav aria-label="Main">
+      {% for page, label in [('battery_health', 'Battery'), ('range_planner', 'Trip')] + research %}
+      <a href="{{ url_for(page) }}"{% if request.endpoint == page %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main id="content">
+    {% if in_research %}
+    <nav class="segments research" aria-label="Research">
+      {% for page, label in research %}<a href="{{ url_for(page) }}"{% if request.endpoint == page %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    <p>Student research prototype. Lab data: SiCWell dataset. Driving data: BMW i3 trips. Maps: © OpenStreetMap contributors.</p>
+  </footer>
+  <nav class="tabbar glass" aria-label="Main tabs">
+    {% for page, label in [('home', 'Home'), ('battery_health', 'Battery'), ('range_planner', 'Trip'), ('metrics', 'Research')] %}
+    <a href="{{ url_for(page) }}"{% if request.endpoint == page %} aria-current="page"{% elif page == 'metrics' and in_research %} aria-current="true"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[page]|safe }}</svg>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Method{% endblock %}
+{% block content %}
+<article>
+  <h1>How the forecast was built</h1>
+  <p class="lead">We started with a graph neural network, tested it, and replaced it when it did not work.</p>
+
+  <h2>First attempt: a graph neural network</h2>
+  <p>The first version was a graph neural network (GNN) that treated each row of battery data as a point linked to the next. We compared it with the simplest possible method, which always guesses the average health. On its own training data, the GNN did worse than that guess, with an R² of -0.67. Its forecasts also climbed to almost 100 % health and stayed there.</p>
+  <p>The data was part of the problem. The training file had 5,000 rows but only 79 different ones, and we could not trace where its health values came from. This says that our first model failed, not that GNNs cannot work for batteries.</p>
+
+  <h2>Better data</h2>
+  <p>The new model uses capacity check-ups from the SiCWell dataset: 42 lab cells, measured again and again as they aged. Some were charged and discharged, some only stored. Health is each cell's capacity divided by its first measured capacity.</p>
+
+  <h2>The current model: gradient boosting</h2>
+  <p>Gradient boosting combines many small decision trees, each correcting the ones before it. For every check-up, the model sees:</p>
+  <ul>
+    <li>the health now and the age of the cell</li>
+    <li>how fast it lost health recently, and on average since the start</li>
+    <li>how many days ahead to forecast, up to 180</li>
+    <li>the loss to expect if either rate simply continues</li>
+  </ul>
+  <p>We compared it with random forests, extra trees, support vector regression and ridge regression. It had the lowest error.</p>
+
+  <h2>A fair test</h2>
+  <p>Cells were aged in groups under identical conditions, so they behave almost like twins. If one twin is used for training and the other for testing, the result looks better than it is. We therefore hid a whole group each time, trained on the others, and forecast the hidden one. This gave {{ pairs }} test forecasts over {{ groups }} groups.</p>
+  <p><a href="{{ url_for('metrics') }}">See the results</a></p>
+
+  <h2>Range in cold weather</h2>
+  <p>A straight line was fitted to 66 BMW i3 trips: energy use is flat above 20 °C and rises as it gets colder. The planner divides the car's range by that rise.</p>
+
+  <h2>Limits</h2>
+  <ul>
+    <li>The lab cells aged faster than car batteries do. The forecast is not proven for real cars.</li>
+    <li>All cells come from one lab study.</li>
+    <li>The model often misses the sudden drop that some worn cells show.</li>
+    <li>The cold effect comes from one car, and its winter and summer routes were different. Below about -3 °C it is a guess beyond the data.</li>
+  </ul>
+</article>
+{% endblock %}

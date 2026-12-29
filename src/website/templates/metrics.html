@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}Metrics{% endblock %}
+{% block head %}<script src="{{ url_for('plotly_js') }}"></script>{% endblock %}
+{% block content %}
+<article class="wide">
+  <h1>How accurate is the forecast?</h1>
+  <p class="lead">On average it is off by {{ '%.1f'|format(table.loc[model, 'all']) }} points of battery health, and {{ '%.0f'|format(within) }} % of forecasts are within 3 points. It is weakest on worn batteries.</p>
+
+  <h2>Error grows with time</h2>
+  <div class="card" role="img" aria-label="Bar chart of the average error by days ahead, with the values of the table below">{{ errors_chart|safe }}</div>
+  <div class="scroll"><table class="numbers">
+    <thead><tr><th>Method</th><th>1 to 45 days</th><th>46 to 75</th><th>76 to 120</th><th>121 to 180</th><th>All</th><th>RMSE</th><th>R²</th></tr></thead>
+    <tbody>{% for method, row in table.iterrows() %}<tr{% if method == model %} class="best"{% endif %}><th>{{ method }}</th>{% for value in [row['1-45'], row['46-75'], row['76-120'], row['121-180'], row['all'], row['RMSE'], row['R2']] %}<td>{{ '%.2f'|format(value) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+
+  <h2>Worn batteries are harder</h2>
+  <div class="scroll"><table class="numbers">
+    <thead><tr><th>Measured health</th><th>Average error</th><th>Forecasts</th></tr></thead>
+    <tbody>{% for band, row in bands.iterrows() %}<tr><th>{{ band }}</th><td>{{ '%.1f'|format(row['mean']) }} points</td><td>{{ row['size']|int }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p>Below 70 % health, forecasts are usually too high, because the model misses sudden drops. Do not use it to predict when a battery will fail.</p>
+
+  <h2>Every test forecast</h2>
+  <div class="card" role="img" aria-label="Scatter chart of forecast against measured health. Most points lie close to the line of a perfect forecast, except below 70 percent.">{{ predictions_chart|safe }}</div>
+  <p class="small">Points above the line were forecast too high.</p>
+
+  <h2>What the numbers mean</h2>
+  <dl class="terms">
+    <dt>Average error</dt><dd>How far a forecast is from the measured health, on average, in points. If the forecast is 85 % and the measurement is 83 %, the error is 2 points. Also called mean absolute error, or MAE.</dd>
+    <dt>RMSE</dt><dd>Like the average error, but large misses count more.</dd>
+    <dt>R²</dt><dd>How much of the variation in health loss the forecast explains. 1 is perfect, 0 is no better than always guessing the average loss, and below 0 is worse than that.</dd>
+  </dl>
+
+  <h2>How to read these results</h2>
+  <p>There are {{ pairs }} test forecasts, but they come from only {{ groups }} test groups and overlap, so they are not {{ pairs }} independent tests. The final settings were chosen after comparing results on the same groups, which makes the numbers slightly optimistic. When the settings were tuned without seeing the test group, the average error was 2.15 points.</p>
+</article>
+{% endblock %}

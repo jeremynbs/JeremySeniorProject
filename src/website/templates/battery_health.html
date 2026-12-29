@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% from 'macros.html' import battery %}
+{% block title %}Battery{% endblock %}
+{% block head %}<script src="{{ url_for('plotly_js') }}"></script>{% endblock %}
+{% block content %}
+{% set own = request.method == 'POST' %}
+<h1>Battery health forecast</h1>
+<div class="card source">
+  <fieldset class="segments">
+    <legend class="hidden">Which battery?</legend>
+    <label><input type="radio" name="source" id="lab"{% if not own %} checked{% endif %}>Lab Cell</label>
+    <label><input type="radio" name="source" id="own"{% if own %} checked{% endif %}>My Battery</label>
+  </fieldset>
+  <form method="get" class="lab-form">
+    <label>Cell
+      <select name="cell">{% for name, size in cells.items() %}<option{% if name == cell %} selected{% endif %} value="{{ name }}" data-max="{{ size - 1 }}">{{ name }}, {{ size }} check-ups</option>{% endfor %}</select>
+    </label>
+    <label class="slider">Check-ups the model may see <output>{{ known }}</output>
+      <input type="range" name="known" min="2" max="{{ cells[cell] - 1 }}" value="{{ known }}">
+    </label>
+    <noscript><button>Show Forecast</button></noscript>
+  </form>
+  <form method="post" enctype="multipart/form-data" class="own-form" data-busy="Reading the file...">
+    <label>CSV file with the columns <code>date</code> and <code>capacity_ah</code>
+      <input type="file" name="file" accept=".csv,text/csv" required{% if error %} aria-describedby="error" aria-invalid="true"{% endif %}>
+    </label>
+    {% if error %}<p class="notice error" id="error" role="alert">{{ error }}</p>{% endif %}
+    <p class="actions"><button>Forecast My Battery</button> <a href="{{ url_for('example_file') }}">Download an example file</a></p>
+  </form>
+</div>
+<div id="result" aria-live="polite">
+{% if gauges %}
+{% set last = gauges|last %}
+<section class="card forecast-card">
+  <h2>{% if file_name %}{{ file_name }}{% else %}Cell {{ cell }} after {{ known }} check-ups{% endif %}</h2>
+  <div class="stage">{{ battery(last[1], 'forecast', last[2]) }}</div>
+  <fieldset class="readings">
+    <legend class="hidden">Show the battery at</legend>
+    {% for label, value, margin in gauges %}
+    <label><input type="radio" name="when" data-value="{{ value }}" data-margin="{{ margin or 0 }}"{% if loop.last %} checked{% endif %}>
+      <span>{{ label }}</span><strong>{{ '%.1f'|format(value) }} %</strong><small>{{ '± %.1f points'|format(margin) if margin else 'measured' }}</small></label>
+    {% endfor %}
+  </fieldset>
+  {% if worn %}<p class="notice">Worn batteries can lose health suddenly. The model often misses this, so real health may be much lower.</p>{% endif %}
+  <div role="img" aria-label="Chart of measured battery health and the forecast above">{{ chart|safe }}</div>
+  <p class="small">The first check-up counts as 100 % health. In tests, about 80 % of errors were within the ± range.
+    {% if later %}Hollow points show what was measured later. The model used here never saw this cell or others aged under the same conditions.{% endif %}
+    The lab cells aged faster than normal, so forecasts for batteries in cars are not proven.</p>
+</section>
+{% endif %}
+</div>
+{% endblock %}
