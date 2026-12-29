@@ -1,11 +1,15 @@
 import os
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
+import numpy as np
 import pandas as pd
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 sys.path.insert(0, os.path.join(ROOT, 'src', 'soh'))
+import evaluate
 from pipeline import FEATURES, features, forecast, new_model, to_history, training_pairs
 
 CHECKUPS = pd.read_csv(os.path.join(ROOT, 'data', 'samples', 'lab_checkups.csv'))
@@ -47,6 +51,41 @@ class SohTest(unittest.TestCase):
         for df in bad:
             with self.assertRaises(ValueError):
                 to_history(df)
+
+    def test_saved_predictions_match_their_pairs(self):
+        pairs = training_pairs(CHECKUPS)
+        expected = [i / 1000 for i in range(len(pairs))]
+        rows = pairs[[*evaluate.KEYS, 'loss']].assign(LSTM=expected, **{evaluate.MODEL: 0}).sample(frac=1, random_state=0)
+        with tempfile.TemporaryDirectory() as folder, patch('evaluate.PREDICTIONS_CSV', os.path.join(folder, 'saved.csv')) as path:
+            rows.to_csv(path, index=False)
+            self.assertEqual(evaluate.predict_losses(pairs)['LSTM'].tolist(), expected)
+            for outdated in (rows.iloc[1:], rows.assign(loss=rows['loss'] + 0.01)):
+                outdated.to_csv(path, index=False)
+                with self.assertRaisesRegex(ValueError, 'compare.py'):
+                    evaluate.predict_losses(pairs)
+
+    def test_error_ranges_surround_the_error(self):
+        pairs = training_pairs(CHECKUPS)
+        predictions = pd.DataFrame({evaluate.MODEL: pairs['loss'] + 0.01, 'Worse': pairs['loss'] + 0.03})
+        ranges = evaluate.error_ranges(pairs, predictions)
+        self.assertAlmostEqual(ranges.loc['Worse', 'error'], 3)
+        self.assertAlmostEqual(ranges.loc['Worse', 'extra_low'], 2)
+        self.assertEqual(ranges.index[0], evaluate.MODEL)
+
+    def test_networks_ignore_padding_and_each_other(self):
+        try:
+            import networks
+        except ImportError:
+            self.skipTest('PyTorch is only needed to retrain the networks')
+        pairs = training_pairs(CHECKUPS).head(60)
+        histories, *rest = networks.pair_inputs(pairs, CHECKUPS)
+        padded = networks.nn.functional.pad(histories, (0, 0, 0, 3), value=9)
+        for kind in ('LSTM', 'Transformer'):
+            first, second = [networks.train([x, *rest], pairs['loss'], [range(40), range(20, 60)], [0, 1], kind, hidden=8, steps=2, decay=0.1)
+                             for x in (histories, padded)]
+            np.testing.assert_allclose(first, second, rtol=1e-3)
+            alone = networks.train([histories, *rest], pairs['loss'], [range(20, 60)], [1], kind, hidden=8, steps=2, decay=0.1)
+            np.testing.assert_allclose(first[1], alone[0], rtol=1e-3)
 
 
 if __name__ == '__main__':

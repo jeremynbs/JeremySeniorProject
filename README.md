@@ -7,7 +7,7 @@ There are no user accounts or logins.
 
 | Path | Contents |
 |---|---|
-| `src/soh/` | Battery health: `pipeline.py` (model and forecast), `evaluate.py` (accuracy), `lab.py` and `charts.py` (shared by the website and dashboard), `dashboard.py` (Streamlit) |
+| `src/soh/` | Battery health: `pipeline.py` (model and forecast), `evaluate.py` (accuracy), `compare.py` (tunes and compares all models), `networks.py` (LSTM and Transformer), `lab.py` and `charts.py` (shared by the website and dashboard), `dashboard.py` (Streamlit) |
 | `src/website/` | The website (Flask): battery forecast, trip planner, metrics, method and project pages |
 | `src/trip_planner/` | Trip planning for the website: `planner.py` (OpenStreetMap, no API key needed), `energy.py` (effect of cold on range) |
 | `src/api/` | REST API for cars, journeys and records (Flask, SQLite) |
@@ -31,6 +31,7 @@ Run everything from the project root.
 ```
 python src/website/app.py
 python src/soh/evaluate.py
+python src/soh/compare.py
 streamlit run src/soh/dashboard.py
 python src/api/routes.py
 python -m unittest discover tests
@@ -43,6 +44,9 @@ For a lab cell, the forecast comes from a model that never saw that cell's test 
 
 The website and the dashboard train the model when they start, so there is no model file to keep.
 
+`python src/soh/compare.py` tunes all models again and rewrites the saved results in `data/samples/`. It takes a long time, so you can name single models, for example `python src/soh/compare.py "LSTM"`.
+It also needs PyTorch, which the website does not: `pip install torch==2.8.0`. The larger networks need an NVIDIA graphics card and the [CUDA version of PyTorch](https://pytorch.org/get-started/locally/) to finish in reasonable time.
+
 `python src/data_prep/combine_data.py` replaces the tables in `data/dataset_simple_3.db`.
 
 ## Battery health results
@@ -53,12 +57,18 @@ Average error in SOH percentage points, on lab cells whose whole test group was 
 |---|---|---|---|---|---|
 | No change | 2.99 | 5.69 | 8.18 | 12.08 | 7.15 |
 | Average rate continues | 1.43 | 2.70 | 3.85 | 6.15 | 3.49 |
-| Random forest (earlier model) | 1.07 | 1.85 | 2.68 | 3.75 | 2.31 |
-| **Gradient boosting** | 0.94 | 1.62 | 2.40 | 3.42 | 2.08 |
+| Support vector regression | 1.12 | 1.81 | 2.73 | 3.76 | 2.34 |
+| Random forest | 1.02 | 1.81 | 2.52 | 3.69 | 2.24 |
+| Extra trees | 1.00 | 1.75 | 2.57 | 3.65 | 2.22 |
+| Ridge regression | 1.47 | 2.46 | 3.23 | 4.87 | 2.97 |
+| Large LSTM | 1.22 | 1.92 | 2.94 | 4.05 | 2.51 |
+| LSTM | 1.10 | 1.76 | 2.75 | 4.16 | 2.42 |
+| Transformer | 1.13 | 1.77 | 2.35 | 3.56 | 2.18 |
+| **Gradient boosting (used)** | 1.06 | 1.76 | 2.63 | 3.69 | 2.26 |
 
-The final settings were chosen after comparing results on these same groups, so 2.08 is slightly optimistic.
-When the settings were tuned without seeing the test group, the error was 2.15.
-Extra trees (2.24), support vector regression (2.50) and ridge regression (2.97) did worse, also tuned that way.
+The settings of every model were tuned without seeing the test group. They build on earlier experiments with the same data, so the errors may still be slightly optimistic.
+With only 14 test groups, the Transformer, tree models and LSTM are too close to call. The Metrics page shows the 95 % ranges.
+The networks do very well on stored cells and poorly on two groups of charged and discharged cells.
 
 ## Known limits
 

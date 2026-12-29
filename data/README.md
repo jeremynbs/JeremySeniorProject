@@ -84,4 +84,14 @@ The battery cells are cycled in groups of three cells in series. The scenarios f
 
 # Files in samples/
 * `lab_checkups.csv`: one row per capacity check-up from the SiCWell dataset above. Cells with the same `test_group` were aged under the same conditions.
+* `model_predictions.csv`: the health loss each model predicted (as a fraction) for each `cell`, `checkup` and `horizon` in days, without having seen the cell's test group. `loss` is the measured one.
+* `learning_curve.csv`: average error in points of the main model on hidden test groups, after training on only some of the other `groups`. Repeated with 20 random choices of groups.
+* `input_importance.csv`: how many points the average error of the main model grows when one input is shuffled.
 * `bmw_i3_trips.csv`: distance, energy and average outside temperature of 66 BMW i3 trips. Built from the `Dataset/` folder next to this project. Four of the 70 trips are left out: two include fast charging, and in two the current does not match the charge used.
+
+`src/soh/compare.py` writes the three model result files.
+
+# Credits
+Both source datasets are published under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The files in `samples/` were calculated from them.
+* D. Weber, M. Gentejohann, E. Goldammer, M. Schlüter, "SiCWell Dataset", IEEE Dataport, 2021, [doi:10.21227/mnmw-8c42](https://doi.org/10.21227/mnmw-8c42)
+* M. Steinstraeter, J. Buberger, D. Trifonov, "Battery and Heating Data in Real Driving Cycles", IEEE Dataport, 2020, [doi:10.21227/6jr9-5235](https://doi.org/10.21227/6jr9-5235)

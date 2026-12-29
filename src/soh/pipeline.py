@@ -2,7 +2,6 @@
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.model_selection import LeaveOneGroupOut, cross_val_predict
 
 CHECKUPS_CSV = './data/samples/lab_checkups.csv'
 MAX_HORIZON = 180  # days ahead covered by the training pairs
@@ -48,7 +47,7 @@ def features(history, i, horizon):
 def training_pairs(checkups):
     """Pair each check-up with every later one of the same cell, up to MAX_HORIZON days ahead."""
     rows = []
-    for _, cell in checkups.groupby('cell'):
+    for name, cell in checkups.groupby('cell'):
         if len(cell) < 3:
             continue
         history = to_history(cell)
@@ -58,20 +57,15 @@ def training_pairs(checkups):
                 if horizon <= MAX_HORIZON:
                     rows.append({**features(history, i, horizon),
                                  'loss': history['soh'][i] - history['soh'][j],
-                                 'test_group': cell['test_group'].iloc[0]})
+                                 'cell': name, 'checkup': i, 'test_group': cell['test_group'].iloc[0]})
     return pd.DataFrame(rows)
 
 
 def new_model():
     return HistGradientBoostingRegressor(
-        loss='absolute_error', learning_rate=0.05, max_iter=150, min_samples_leaf=50, random_state=0,
+        loss='absolute_error', learning_rate=0.05, max_iter=150, min_samples_leaf=100, random_state=0,
         monotonic_cst=[int(name in RISES_WITH_LOSS) for name in FEATURES],
     )
-
-
-def cross_validate(pairs):
-    """Predict each pair with a model that never saw its test group."""
-    return cross_val_predict(new_model(), pairs[FEATURES], pairs['loss'], groups=pairs['test_group'], cv=LeaveOneGroupOut())
 
 
 def forecast(model, history, horizons):

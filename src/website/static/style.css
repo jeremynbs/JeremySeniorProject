@@ -73,7 +73,18 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--fie
 .topbar nav { display: flex; gap: .1rem; }
 .topbar nav a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 99px; font-size: .9375rem; text-decoration: none; white-space: nowrap; transition: background-color .2s; }
 .topbar nav a:hover { background: color-mix(in srgb, var(--label) 7%, transparent); }
-.topbar nav a[aria-current] { background: color-mix(in srgb, var(--label) 12%, transparent); font-weight: 600; }
+.topbar nav a[aria-current] { font-weight: 600; }
+/* The highlight is its own layer, so the browser can slide it to the next tab when a new page opens */
+nav a[aria-current] { position: relative; z-index: 0; }
+nav a[aria-current]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: color-mix(in srgb, var(--label) 12%, transparent); view-transition-name: tab; }
+.research a[aria-current]::before { background: var(--selected); box-shadow: 0 2px 8px var(--shade); view-transition-name: subtab; }
+.research a:nth-child(1) { view-transition-name: sub-1; }
+.research a:nth-child(2) { view-transition-name: sub-2; }
+.research a:nth-child(3) { view-transition-name: sub-3; }
+.research a:nth-child(4) { view-transition-name: sub-4; }
+::view-transition-group(sub-1), ::view-transition-group(sub-2), ::view-transition-group(sub-3), ::view-transition-group(sub-4) { z-index: 1; }
+::view-transition-group(tab), ::view-transition-group(subtab) { animation-duration: .45s; animation-timing-function: cubic-bezier(.3, 1.35, .5, 1); }
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 .tabbar { display: none; }
 nav.research { display: none; }
 
@@ -104,7 +115,9 @@ article.wide > p { max-width: 44rem; }
 .battery .band { left: calc((var(--value) - var(--margin)) * 1%); width: calc(var(--margin) * 2%); background: color-mix(in srgb, var(--forecast) 45%, var(--card)); transition: left var(--ease), width var(--ease); }
 .stage .battery { height: clamp(4.5rem, 11vw, 7.5rem); margin-right: 1.1rem; }
 .stage .battery .cell { border-radius: 1.6rem; }
-.stage .battery .fill, .upright .fill { background-image: linear-gradient(to bottom, rgba(255, 255, 255, .28), transparent 45%, rgba(0, 0, 0, .14)); }
+/* The shading is on the glass, so it runs over the fluid, its waves and the error band without a seam */
+.stage .cell::after { background: linear-gradient(to bottom, rgba(255, 255, 255, .28), transparent 45%, rgba(0, 0, 0, .14)); }
+.upright .cell::after { background: linear-gradient(to right, rgba(255, 255, 255, .3), transparent 35%, rgba(0, 0, 0, .12)); }
 .stage .battery .cell::after, .upright .cell::after { box-shadow: inset 0 0 0 2px var(--shine), inset 0 14px 22px -12px rgba(255, 255, 255, .75), inset 0 -16px 24px -14px rgba(0, 0, 0, .28); }
 .stage .battery::after { right: -.95rem; width: .6rem; border-radius: 0 7px 7px 0; }
 
@@ -117,13 +130,24 @@ article.wide > p { max-width: 44rem; }
 .upright .cell { border-radius: clamp(1.8rem, 4vw, 2.8rem); box-shadow: 0 0 0 1.5px var(--field-line), 0 26px 50px -18px var(--measured); }
 .upright::after { inset: -.95rem 34% auto; width: auto; height: .75rem; border-radius: 7px 7px 0 0; }
 .upright i { inset: auto 0 0; }
-.upright .fill { width: auto; height: calc(var(--value) * 1%); transition: height .25s ease-out; background-image: linear-gradient(to right, rgba(255, 255, 255, .3), transparent 35%, rgba(0, 0, 0, .12)); }
+.upright .fill { width: auto; height: calc(var(--value) * 1%); transition: height .25s ease-out; }
 .upright .band { display: none; }
 .upright .fill::before { content: ''; position: absolute; left: -100%; right: 0; bottom: calc(100% - 1px); height: .7rem; background: var(--tone); -webkit-mask: var(--wave) 0 100% / 25% 100%; mask: var(--wave) 0 100% / 25% 100%; animation: slosh 1.1s linear infinite paused; transform-origin: bottom; transform: scaleY(.35); }
 .upright { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10V5C17 0 33 0 50 5S83 10 100 5V10Z'/%3E%3C/svg%3E"); }
 .upright .fill::before { transition: scale .5s ease-out; scale: 1 .5; }
 .upright.moving .fill::before { animation-play-state: running; scale: 1 2; }
 @keyframes slosh { from { translate: 0; } to { translate: 25%; } }
+
+/* The surface of the fluid swells toward the cursor. site.js sets --x and --y. */
+@property --x { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --y { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.battery .cell { transition: --x .3s ease-out, --y .3s ease-out; }
+.battery i::after { content: ''; position: absolute; left: calc(100% - 1px); top: var(--y); width: 1.4rem; height: 150%; translate: 0 -50%; background-color: inherit; -webkit-mask: var(--swell) 0 0 / 100% 100%; mask: var(--swell) 0 0 / 100% 100%; transform: scaleX(0); transform-origin: left; transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+.battery { --swell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0C0 28 10 32 10 50S0 72 0 100Z'/%3E%3C/svg%3E"); }
+.battery:not(.forecast) .band::after { content: none; }
+.upright .fill::after { background: var(--tone); left: var(--x); top: auto; bottom: calc(100% - 1px); width: 8rem; height: 1.3rem; translate: -50%; transform: scaleY(0); transform-origin: bottom; }
+.upright { --swell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 10C28 10 32 0 50 0S72 10 100 10Z'/%3E%3C/svg%3E"); }
+.battery.touched i::after { transform: none; }
 
 .itinerary p { margin: 0 0 .4rem; }
 .itinerary .battery { grid-column: 1 / -1; }
@@ -152,7 +176,11 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .segments { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--control); }
 .segments label, .segments a { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; margin: 0; padding: 0 .75rem; border-radius: 99px; color: var(--label); font-size: .9375rem; text-align: center; text-decoration: none; cursor: pointer; }
 .segments input, .readings input { position: absolute; opacity: 0; pointer-events: none; }
-.segments :checked + *, .segments label:has(:checked), .segments a[aria-current] { background: var(--selected); font-weight: 600; box-shadow: 0 2px 8px var(--shade); }
+.segments label:has(:checked), .segments a[aria-current] { font-weight: 600; }
+fieldset.segments { position: relative; }
+fieldset.segments::before { content: ''; position: absolute; inset: 3px auto 3px 3px; width: calc(50% - 4px); border-radius: 99px; background: var(--selected); box-shadow: 0 2px 8px var(--shade); transition: translate .45s cubic-bezier(.3, 1.35, .5, 1); }
+fieldset.segments:has(#own:checked)::before { translate: calc(100% + 2px); }
+.segments label { position: relative; }
 label:has(input[type=radio]:focus-visible) { outline: 3px solid var(--label); outline-offset: 2px; }
 
 .source { margin-bottom: 1.25rem; }
@@ -210,7 +238,7 @@ tbody th { font-weight: 600; }
   .topbar { position: relative; top: 0; padding: 0 1.4rem; min-height: 2.75rem; }
   .tabbar { position: fixed; z-index: 3; inset: auto .9rem calc(.75rem + env(safe-area-inset-bottom)); display: flex; padding: .3rem; border-radius: 99px; }
   .tabbar a { flex: 1; display: grid; justify-items: center; gap: 1px; padding: .45rem 0 .4rem; border-radius: 99px; font-size: .75rem; text-decoration: none; }
-  .tabbar a[aria-current] { background: color-mix(in srgb, var(--label) 12%, transparent); font-weight: 700; }
+  .tabbar a[aria-current] { font-weight: 700; }
   .tabbar svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   nav.research { display: flex; margin-bottom: 1.75rem; }
   .research a { padding: 0 .25rem; font-size: .875rem; }
@@ -225,4 +253,4 @@ tbody th { font-weight: 600; }
   .map { height: 26rem; }
   .panel, form.panel, section.panel { position: relative; inset: auto; width: auto; max-height: none; margin: .75rem 1rem 0; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

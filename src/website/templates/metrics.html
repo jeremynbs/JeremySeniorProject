@@ -6,12 +6,41 @@
   <h1>How accurate is the forecast?</h1>
   <p class="lead">On average it is off by {{ '%.1f'|format(table.loc[model, 'all']) }} points of battery health, and {{ '%.0f'|format(within) }} % of forecasts are within 3 points. It is weakest on worn batteries.</p>
 
+  <h2>Models compared</h2>
+  <div class="card" role="img" aria-label="Bar chart of the average error of each method, with the values of the table below">{{ comparison_chart|safe }}</div>
+  <p class="small">Lower is better. The orange lines are 95 % ranges: how much each error could change with a different set of test groups. "No change", which assumes the battery stays as it is, is only in the table because its error is much larger.</p>
+  <div class="scroll"><table class="numbers">
+    <thead><tr><th>Method</th><th>Average error</th><th>95 % range</th><th>Compared with {{ model|lower }}</th></tr></thead>
+    <tbody>{% for method, row in ranges.iterrows() %}<tr{% if method == model %} class="best"{% endif %}><th>{{ method }}</th><td>{{ '%.2f'|format(row['error']) }}</td><td>{{ '%.2f'|format(row['low']) }} to {{ '%.2f'|format(row['high']) }}</td><td>{% if method == model %}Used here{% elif row['extra_low'] > 0 %}Worse{% elif row['extra_high'] < 0 %}Better{% else %}No clear difference{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small">Errors are in points of battery health. "No clear difference" means the 95 % range of the difference includes zero.</p>
+  <p>{{ ranges.index[0] }} had the lowest average error, but the best models are too close to call with only {{ groups }} test groups. Every learning model had a lower error than simply continuing the past rate of loss. We kept gradient boosting because no other model was clearly better, it trains in seconds on an ordinary computer, and it needs no graphics card.</p>
+
   <h2>Error grows with time</h2>
   <div class="card" role="img" aria-label="Bar chart of the average error by days ahead, with the values of the table below">{{ errors_chart|safe }}</div>
   <div class="scroll"><table class="numbers">
     <thead><tr><th>Method</th><th>1 to 45 days</th><th>46 to 75</th><th>76 to 120</th><th>121 to 180</th><th>All</th><th>RMSE</th><th>R²</th></tr></thead>
     <tbody>{% for method, row in table.iterrows() %}<tr{% if method == model %} class="best"{% endif %}><th>{{ method }}</th>{% for value in [row['1-45'], row['46-75'], row['76-120'], row['121-180'], row['all'], row['RMSE'], row['R2']] %}<td>{{ '%.2f'|format(value) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
   </table></div>
+
+  <h2>Some test groups are harder</h2>
+  <div class="card" role="img" aria-label="Chart of the average error on each of the {{ groups }} hidden test groups, for gradient boosting, the LSTM and the Transformer">{{ groups_chart|safe }}</div>
+  <p class="small">Each row is one group of cells aged under the same conditions, hidden from the models during training and tuning. AC and DC cells were charged and discharged. Ka cells were only stored.</p>
+  <p>The LSTM did better than {{ model|lower }} on {{ wins['LSTM'] }} of the {{ groups }} groups, and the Transformer on {{ wins['Transformer'] }}. Both were much worse on AC-7 and DC-1.</p>
+  <div class="scroll"><table class="numbers">
+    <thead><tr><th>Method</th><th>Stored cells</th><th>Charged and discharged</th></tr></thead>
+    <tbody>{% for method in ['Transformer', 'LSTM', model] %}<tr><th>{{ method }}</th><td>{{ '%.2f'|format(kinds['stored'][method]) }}</td><td>{{ '%.2f'|format(kinds['cycled'][method]) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p>Stored cells lose health along a smooth curve that looks alike in all six groups, and the Transformer learned it almost exactly. Charged and discharged cells vary more, and there the networks have no advantage.</p>
+
+  <h2>More test groups helped, up to a point</h2>
+  <div class="card" role="img" aria-label="Line chart. The average error falls from {{ '%.1f'|format(learning.iloc[0]) }} points with {{ learning.index[0] }} training groups to {{ '%.1f'|format(learning.iloc[-1]) }} with {{ learning.index[-1] }}.">{{ learning_chart|safe }}</div>
+  <p>With only {{ learning.index[0] }} groups to learn from, the average error was {{ '%.1f'|format(learning.iloc[0]) }} points. With {{ learning.index[-1] }} it was {{ '%.1f'|format(learning.iloc[-1]) }}, and the last few groups added little.</p>
+  <p class="small">Each point averages 20 random choices of groups, except the last, which uses all of them. The model settings were tuned with all groups but the hidden one, so the points on the left are slightly optimistic. Every test group counts equally here, so the last value differs slightly from the average error above.</p>
+
+  <h2>What the model relies on</h2>
+  <div class="card" role="img" aria-label="Bar chart of the added error when one input is shuffled: {% for _, row in importance.iterrows() %}{{ row['input'] }} {{ '%.1f'|format(row['added_error']) }}{{ ', ' if not loop.last }}{% endfor %}">{{ importance_chart|safe }}</div>
+  <p>Each input was shuffled in turn, so it no longer told the model anything. The more the error grows, the more the model relies on it. This shows what the model uses, not what causes a battery to age.</p>
 
   <h2>Worn batteries are harder</h2>
   <div class="scroll"><table class="numbers">
@@ -32,6 +61,7 @@
   </dl>
 
   <h2>How to read these results</h2>
-  <p>There are {{ pairs }} test forecasts, but they come from only {{ groups }} test groups and overlap, so they are not {{ pairs }} independent tests. The final settings were chosen after comparing results on the same groups, which makes the numbers slightly optimistic. When the settings were tuned without seeing the test group, the average error was 2.15 points.</p>
+  <p>There are {{ pairs }} test forecasts, but they come from only {{ groups }} test groups and overlap, so they are not {{ pairs }} independent tests. That is why the 95 % ranges are wide.</p>
+  <p>Every model was tuned the same way: one group was hidden, the settings were chosen on the others, and only then was the hidden group forecast. The lists of settings to try were fixed before the final runs, but they build on earlier experiments with the same data, so the errors may still be slightly optimistic.</p>
 </article>
 {% endblock %}

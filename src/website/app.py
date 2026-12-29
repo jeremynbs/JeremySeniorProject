@@ -11,8 +11,9 @@ from plotly.offline import get_plotlyjs
 
 SRC = Path(__file__).resolve().parents[1]
 sys.path += [str(SRC / 'soh'), str(SRC / 'trip_planner')]
-from charts import plot_aging, plot_errors, plot_forecast, plot_predictions
-from evaluate import MODEL, error_table
+from charts import (INPUTS, plot_aging, plot_comparison, plot_errors, plot_forecast, plot_groups, plot_importance, plot_learning,
+                    plot_predictions)
+from evaluate import IMPORTANCE_CSV, LEARNING_CSV, MODEL, SIMPLE_METHODS, error_ranges, error_table, group_errors
 from lab import (HORIZONS, LOW_SOH, cell_sizes, example_csv, load_checkups, load_model, load_results, split_cell,
                  typical_errors)
 from pipeline import forecast, to_history
@@ -41,9 +42,9 @@ TRIP_NUMBERS = {
 }
 
 
-def chart(fig, height=430):
+def chart(fig, height=430, top=50):
     """Return a chart as HTML in the style of the website. site.js sets the colors for light and dark mode."""
-    fig.update_layout(template='plotly_white', height=height, margin=dict(l=55, r=15, t=50, b=50),
+    fig.update_layout(template='plotly_white', height=height, margin=dict(l=55, r=15, t=top, b=50),
                       font=dict(family='-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif', size=13),
                       legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='left', x=0, traceorder='normal'),
                       paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
@@ -68,7 +69,7 @@ def home():
     table = error_table(pairs, predictions)
     stored, cycled = compare_cells()
     return render_template('home.html', chart=chart(plot_aging(load_checkups()), 460), cells=len(cell_sizes()), stored=stored, cycled=cycled,
-                           error=table.loc[MODEL, 'all'], baseline=table.drop(MODEL)['all'].min())
+                           error=table.loc[MODEL, 'all'], baseline=table.loc[SIMPLE_METHODS, 'all'].min())
 
 
 def read_battery():
@@ -148,8 +149,8 @@ def ev_batteries():
 
 @app.get('/method')
 def method():
-    pairs, _ = load_results()
-    return render_template('method.html', pairs=len(pairs), groups=pairs['test_group'].nunique())
+    pairs, predictions = load_results()
+    return render_template('method.html', model=MODEL, errors=error_table(pairs, predictions)['all'], pairs=len(pairs), groups=pairs['test_group'].nunique())
 
 
 @app.get('/metrics')
@@ -158,10 +159,21 @@ def metrics():
     measured = (pairs['soh'] - pairs['loss']) * 100
     errors = (predictions[MODEL] - pairs['loss']).abs() * 100
     bands = pd.cut(measured, [0, 70, 80, 90, 101], labels=['Below 70 %', '70 to 80 %', '80 to 90 %', 'Above 90 %'])
-    table = error_table(pairs, predictions)
+    ranges = error_ranges(pairs, predictions)
+    table = error_table(pairs, predictions).loc[ranges.index]
+    by_group = group_errors(pairs, predictions)
+    stored = pairs['test_group'].str.startswith('Ka')
+    kinds = {name: error_table(pairs[rows], predictions[rows])['all'] for name, rows in (('stored', stored), ('cycled', ~stored))}
+    learning, importance = pd.read_csv(LEARNING_CSV), pd.read_csv(IMPORTANCE_CSV)
+    importance['input'] = importance['input'].map(INPUTS)
     return render_template('metrics.html', table=table, model=MODEL, pairs=len(pairs), groups=pairs['test_group'].nunique(),
                            within=(errors <= 3).mean() * 100, bands=errors.groupby(bands, observed=True).agg(['mean', 'size']),
-                           errors_chart=chart(plot_errors(table)), predictions_chart=chart(plot_predictions(pairs, predictions[MODEL]), 560))
+                           ranges=ranges, kinds=kinds, wins=by_group.lt(by_group[MODEL], axis=0).sum(),
+                           learning=learning.groupby('groups')['error'].mean(), importance=importance,
+                           comparison_chart=chart(plot_comparison(ranges), 460, top=10), errors_chart=chart(plot_errors(table)),
+                           groups_chart=chart(plot_groups(by_group), 520), learning_chart=chart(plot_learning(learning)),
+                           importance_chart=chart(plot_importance(importance), 300, top=10),
+                           predictions_chart=chart(plot_predictions(pairs, predictions[MODEL]), 560))
 
 
 @app.get('/about')
@@ -180,6 +192,5 @@ def too_large(_):
 
 
 if __name__ == '__main__':
-    print('Testing the model on unseen lab cells, this takes a few seconds...')
-    typical_errors()
+    load_results()  # stop here if the saved results do not match the data
     app.run()

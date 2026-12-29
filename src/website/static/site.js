@@ -56,6 +56,23 @@ function slosh(battery) {
   battery.settle = setTimeout(() => battery.classList.remove('moving'), 900);
 }
 
+// The fluid follows the cursor
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const release = kept => document.querySelectorAll('.battery.touched').forEach(battery => battery === kept || battery.classList.remove('touched'));
+  document.documentElement.addEventListener('pointerleave', () => release());
+  document.addEventListener('pointermove', event => {
+    const battery = event.target.closest('.stage .battery, .upright');
+    release(battery);
+    if (!battery) return;
+    const { left, top } = battery.querySelector('.fill').getBoundingClientRect();
+    const cell = battery.querySelector('.cell');
+    cell.style.setProperty('--x', `${event.clientX - left}px`);
+    cell.style.setProperty('--y', `${event.clientY - top}px`);
+    battery.classList.add('touched');
+    slosh(battery);
+  });
+}
+
 // Home page: age the two lab cells
 const hero = document.querySelector('.hero');
 if (hero) {

@@ -3,7 +3,7 @@
 {% block content %}
 <article>
   <h1>How the forecast was built</h1>
-  <p class="lead">We started with a graph neural network, tested it, and replaced it when it did not work.</p>
+  <p class="lead">We started with a graph neural network, found that it did not work, and compared several other models in a fair test.</p>
 
   <h2>First attempt: a graph neural network</h2>
   <p>The first version was a graph neural network (GNN) that treated each row of battery data as a point linked to the next. We compared it with the simplest possible method, which always guesses the average health. On its own training data, the GNN did worse than that guess, with an R² of -0.67. Its forecasts also climbed to almost 100 % health and stayed there.</p>
@@ -20,10 +20,13 @@
     <li>how many days ahead to forecast, up to 180</li>
     <li>the loss to expect if either rate simply continues</li>
   </ul>
-  <p>We compared it with random forests, extra trees, support vector regression and ridge regression. It had the lowest error.</p>
+
+  <h2>The LSTM and the other models</h2>
+  <p>An LSTM is a neural network that reads a series of measurements in order. Ours gets the full list of past check-ups instead of the prepared rates above. We also tested a larger LSTM, a Transformer, random forest, extra trees, support vector regression and ridge regression, each with its own tuning.</p>
+  <p>A Transformer compares every check-up with all earlier ones. It had the lowest average error, {{ '%.2f'|format(errors['Transformer']) }} points, against {{ '%.2f'|format(errors[model]) }} for gradient boosting and {{ '%.2f'|format(errors['LSTM']) }} for the LSTM. With so few test groups these gaps are too small to prove that one is better, so the simpler model stays.</p>
 
   <h2>A fair test</h2>
-  <p>Cells were aged in groups under identical conditions, so they behave almost like twins. If one twin is used for training and the other for testing, the result looks better than it is. We therefore hid a whole group each time, trained on the others, and forecast the hidden one. This gave {{ pairs }} test forecasts over {{ groups }} groups.</p>
+  <p>Cells were aged in groups under identical conditions, so they behave almost like twins. If one twin is used for training and the other for testing, the result looks better than it is. We therefore hid a whole group each time, trained on the others, and forecast the hidden one. The settings of each model were also chosen without the hidden group. This gave {{ pairs }} test forecasts over {{ groups }} groups.</p>
   <p><a href="{{ url_for('metrics') }}">See the results</a></p>
 
   <h2>Range in cold weather</h2>

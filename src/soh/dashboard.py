@@ -2,7 +2,7 @@ import pandas as pd
 import streamlit as st
 
 from charts import plot_aging, plot_errors, plot_forecast, plot_predictions
-from evaluate import MODEL, error_table
+from evaluate import MODEL, SIMPLE_METHODS, error_table
 from lab import (HORIZONS, LOW_SOH, cell_sizes, example_csv, load_checkups, load_model, load_results, split_cell,
                  typical_errors)
 from pipeline import MAX_HORIZON, forecast, to_history
@@ -53,13 +53,13 @@ def show_accuracy():
     columns = st.columns(3)
     columns[0].metric('Average error', f"{table.loc[MODEL, 'all']:.1f} points")
     columns[1].metric('Forecasts within 3 points', f'{(errors <= 3).mean() * 100:.0f} %')
-    columns[2].metric('Average error of the best simple method', f"{table.drop(MODEL)['all'].min():.1f} points")
+    columns[2].metric('Average error of the best simple method', f"{table.loc[SIMPLE_METHODS, 'all'].min():.1f} points")
     st.subheader('Average error by days ahead')
     st.plotly_chart(plot_errors(table), use_container_width=True)
     st.subheader('Forecast and measured health')
     st.plotly_chart(plot_predictions(pairs, predictions[MODEL]), use_container_width=True)
     st.caption(f"{len(pairs)} forecasts up to {MAX_HORIZON} days ahead, on {pairs['test_group'].nunique()} test groups left out of training. "
-               'The model settings were chosen on these same groups, so the results are slightly optimistic. '
+               'The settings were tuned without the group being tested. '
                'Points above the line were forecast too high.')
 
 
