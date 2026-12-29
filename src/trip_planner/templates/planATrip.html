@@ -1,393 +1,92 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
     <title>Plan A Trip</title>
-    <script>
-        (g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})
-        ({
-          key: "{{ api_key }}",
-          v: "weekly",
-          // Use the 'v' parameter to indicate the version to use (weekly, beta, alpha, etc.).
-          // Add other bootstrap parameters as needed, using camel case.
-        });
-      </script>
-</head>
-
-<style>
-    /* Set the size of the div element that contains the map */
-    #map {
-        height: 400px;
-        width: 100%;
-
-    }
-    #folium {
-        height: 400px;
-        width: 100%;
-
-    }
-</style>
-
-<body>
-
-    {% if route_distance %}
-
-    <h1>Plan A Trip</h1>
-    <form method="POST">
-        <!-- <label for="origin">Origin:</label>
-        <input type="text" id="origin" name="origin" required><br>
-        <label for="destination">Destination:</label>
-        <input type="text" id="destination" name="destination" required><br> -->
-        <label for="origin">Origin:</label>
-        <input
-          id="origin"
-          type="text"
-          name = "origin"
-          placeholder="Enter an origin location"
-          required
-        /><br>
-        <label for="destination">Destination:</label>
-        <input
-          id="destination"
-          type="text"
-          name="destination"
-          placeholder="Enter a destination location"
-          required
-        /><br>
-        <label for="car_power">Max Battery Power (KWh):</label>
-        <input type="float" id="car_power" name="car_power" required><br>
-        <label for="car_max_distance">Full Battery Max Distance (KM):</label>
-        <input type="float" id="car_max_distance" name="car_max_distance" required><br>
-        <input type="submit" value="Plan Trip">
-    </form>
-    
-    <div style="display: none">
-  
-        <div id="mode-selector" class="controls">
-          <input
-            type="radio"
-            name="type"
-            id="changemode-walking"
-            checked="checked"
-          />
-          <label for="changemode-walking">Walking</label>
-  
-          <input type="radio" name="type" id="changemode-transit" />
-          <label for="changemode-transit">Transit</label>
-  
-          <input type="radio" name="type" id="changemode-driving" />
-          <label for="changemode-driving">Driving</label>
-        </div>
-      </div>
-
-    <div id="folium"> {% include "map.html" %} </div>
-    <!-- <div id="map"></div> -->
-  
-    
-
-    <script async
-      src="https://maps.googleapis.com/maps/api/js?key={{ api_key }}&callback=initMap&libraries=places,marker&v=weekly"
-      defer
-    ></script>
-    <script>
-        let map;
-        async function initMap() {
-            const { Map } = await google.maps.importLibrary("maps");
-            const { AdvancedMarkerElement } = await google.maps.importLibrary("marker");
-
-            map = new google.maps.Map(document.getElementById("map"), {
-                center: { lat: parseFloat("{{center_lat}}"), lng: parseFloat("{{center_lng}}") },
-                zoom: 12,
-                mapID: "DEMO_MAP_ID",
-            });
-
-            var marker;
-
-            const stations = [];
-
-            // add markers to the map for charging stations from every station in {{ charging_stations }}
-            "{% for station in charging_stations_geometry %}"
-            stations.push([parseFloat("{{station[0]}}"), parseFloat("{{station[1]}}")]);
-            "{% endfor %}"
-            
-            for(var i=0; i<stations.length; i++) {
-                marker = new AdvancedMarkerElement({
-                    position: new google.maps.LatLng(stations[i][0], stations[i][1]),
-                    map:map,
-                });
-            }
-
-            // for(var i=0; i<"{{charging_stations_geometry}}".length; i++) {
-            //     marker = new AdvancedMarkerElement({
-            //         position: new google.maps.LatLng(parseFloat("{{charging_stations_geometry}}"[i][0]), parseFloat("{{charging_stations_geometry}}"[i][1])),
-            //         map: map
-            //     });
-            // }
-
-            new AutocompleteDirectionsHandler(map);
-            }
-
-            class AutocompleteDirectionsHandler {
-            map;
-            originPlaceId;
-            destinationPlaceId;
-            travelMode;
-            directionsService;
-            directionsRenderer;
-            // AdvancedMarkerElement
-            constructor(map) {
-                this.map = map;
-                this.originPlaceId = "";
-                this.destinationPlaceId = "";
-                this.travelMode = google.maps.TravelMode.DRIVING;
-                this.directionsService = new google.maps.DirectionsService();
-                this.directionsRenderer = new google.maps.DirectionsRenderer();
-                this.directionsRenderer.setMap(map);
-                // this.AdvancedMarkerElement = new AdvancedMarkerElement();
-
-                this.route();
-                // this.mark();
-
-                const originInput = document.getElementById("origin");
-                const destinationInput = document.getElementById("destination");
-                const modeSelector = "DRIVING";
-                // Specify just the place data fields that you need.
-                const originAutocomplete = new google.maps.places.Autocomplete(
-                originInput,
-                { fields: ["place_id"] },
-                );
-                // Specify just the place data fields that you need.
-                const destinationAutocomplete = new google.maps.places.Autocomplete(
-                destinationInput,
-                { fields: ["place_id"] },
-                );
-                this.setupPlaceChangedListener(originAutocomplete, "ORIG");
-                this.setupPlaceChangedListener(destinationAutocomplete, "DEST");
-            }
-            // Sets a listener on a radio button to change the filter type on Places
-            // Autocomplete.
-            setupPlaceChangedListener(autocomplete, mode) {
-                autocomplete.bindTo("bounds", this.map);
-                autocomplete.addListener("place_changed", () => {
-                const place = autocomplete.getPlace();
-
-                if (!place.place_id) {
-                    window.alert("Please select an option from the dropdown list.");
-                    return;
-                }
-
-                if (mode === "ORIG") {
-                    this.originPlaceId = place.place_id;
-                } else {
-                    this.destinationPlaceId = place.place_id;
-                }
-
-                this.route();
-                });
-            }
-            route() {
-                const me = this;
-
-                this.directionsService.route(
-                {
-                    origin: "{{ origin }}",
-                    destination: "{{ destination }}",
-                    travelMode: this.travelMode,
-                },
-                (response, status) => {
-                    if (status === "OK") {
-                    me.directionsRenderer.setDirections(response);
-                    } else {
-                    window.alert("Directions request failed due to " + status);
-                    }
-                },
-                );
-            }
-
-            // mark() {
-            //     var marker;
-
-            //     const stations = [[]];
-
-            //     // add markers to the map for charging stations from every station in {{ charging_stations }}
-            //     "{% for station in charging_stations_geometry %}"
-            //     stations.push([parseFloat("{{station[0]}}"), parseFloat("{{station[1]}}")]);
-            //     "{% endfor %}"
-                
-            //     for(var i=0; i<stations.length; i++) {
-            //         marker = new AdvancedMarkerElement({
-            //             position: new google.maps.LatLng(stations[i][0], stations[i][1]),
-            //             map: map
-            //         });
-            //     }
-
-            //     // for(var i=0; i<"{{charging_stations_geometry}}".length; i++) {
-            //     //     marker = new AdvancedMarkerElement({
-            //     //         position: new google.maps.LatLng(parseFloat("{{charging_stations_geometry}}"[i][0]), parseFloat("{{charging_stations_geometry}}"[i][1])),
-            //     //         map: map
-            //     //     });
-            //     // }
-            // }
-
+    <style>
+        #map, #folium {
+            height: 400px;
+            width: 100%;
         }
-
-        initMap();
-
-    </script>
-        <h2>Origin: {{ origin }}</h2>
-        <h2>Destination: {{ destination }}</h2>
-        <h2>Route Distance: {{ route_distance }} KM</h2>
-        <h2>Estimated Battery Needed: {{ battery_power_estimate }} %</h2>
-        <h3>Nearest Charging Stations:</h3>
-        <ul>
-            {% for station in charging_stations %}
-                <li>{{ station }}</li>
-            {% endfor %}
-        </ul>
-
-
-    {% else %}
+    </style>
+</head>
+<body>
     <h1>Plan A Trip</h1>
     <form method="POST">
         <label for="origin">Origin:</label>
-        <input
-          id="origin"
-          type="text"
-          name = "origin"
-          placeholder="Enter an origin location"
-          required
-        /><br>
+        <input type="text" id="origin" name="origin" placeholder="Enter an origin location" required><br>
         <label for="destination">Destination:</label>
-        <input
-          id="destination"
-          type="text"
-          name="destination"
-          placeholder="Enter a destination location"
-          required
-        /><br>
+        <input type="text" id="destination" name="destination" placeholder="Enter a destination location" required><br>
         <label for="car_power">Max Battery Power (KWh):</label>
-        <input type="float" id="car_power" name="car_power" required><br>
+        <input type="number" step="any" min="0.1" id="car_power" name="car_power" required><br>
         <label for="car_max_distance">Full Battery Max Distance (KM):</label>
-        <input type="float" id="car_max_distance" name="car_max_distance" required><br>
+        <input type="number" step="any" min="0.1" id="car_max_distance" name="car_max_distance" required><br>
         <input type="submit" value="Plan Trip">
     </form>
-    
-    <div style="display: none">
-  
-        <div id="mode-selector" class="controls">
-          <input
-            type="radio"
-            name="type"
-            id="changemode-walking"
-            checked="checked"
-          />
-          <label for="changemode-walking">Walking</label>
-  
-          <input type="radio" name="type" id="changemode-transit" />
-          <label for="changemode-transit">Transit</label>
-  
-          <input type="radio" name="type" id="changemode-driving" />
-          <label for="changemode-driving">Driving</label>
-        </div>
-      </div>
-  
-    <div id="map"></div>
 
-    <script
-      src="https://maps.googleapis.com/maps/api/js?key={{ api_key }}&callback=initMap&libraries=places&v=weekly"
-      defer
-    ></script>
+    {% if map_html %}
+    <div id="folium">{{ map_html|safe }}</div>
+    <h2>Origin: {{ origin }}</h2>
+    <h2>Destination: {{ destination }}</h2>
+    <h2>Route Distance: {{ route_distance }} KM</h2>
+    <h2>Estimated Battery Needed: {{ battery_power_estimate }} %</h2>
+    <h3>Nearest Charging Stations:</h3>
+    <ul>
+        {% for station in charging_stations %}
+        <li>{{ station }}</li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div id="map"></div>
+    {% endif %}
+
     <script>
+        // Suggests addresses while typing, and previews the route when the page has an empty map
         function initMap() {
-            const map = new google.maps.Map(document.getElementById("map"), {
+            const mapElement = document.getElementById("map");
+            const map = mapElement && new google.maps.Map(mapElement, {
                 mapTypeControl: false,
                 center: { lat: 25.0683714, lng: 121.5280275 },
                 zoom: 13,
-                mapID: "37eb5c16f65c907a",
             });
+            const directionsService = new google.maps.DirectionsService();
+            const directionsRenderer = new google.maps.DirectionsRenderer({ map });
+            const placeIds = {};
 
-            new AutocompleteDirectionsHandler(map);
-            }
-
-            class AutocompleteDirectionsHandler {
-            map;
-            originPlaceId;
-            destinationPlaceId;
-            travelMode;
-            directionsService;
-            directionsRenderer;
-            constructor(map) {
-                this.map = map;
-                this.originPlaceId = "";
-                this.destinationPlaceId = "";
-                this.travelMode = google.maps.TravelMode.WALKING;
-                this.directionsService = new google.maps.DirectionsService();
-                this.directionsRenderer = new google.maps.DirectionsRenderer();
-                this.directionsRenderer.setMap(map);
-
-                const originInput = document.getElementById("origin");
-                const destinationInput = document.getElementById("destination");
-                const modeSelector = "DRIVING";
-                // Specify just the place data fields that you need.
-                const originAutocomplete = new google.maps.places.Autocomplete(
-                originInput,
-                { fields: ["place_id"] },
-                );
-                // Specify just the place data fields that you need.
-                const destinationAutocomplete = new google.maps.places.Autocomplete(
-                destinationInput,
-                { fields: ["place_id"] },
-                );
-                this.setupPlaceChangedListener(originAutocomplete, "ORIG");
-                this.setupPlaceChangedListener(destinationAutocomplete, "DEST");
-            }
-            // Sets a listener on a radio button to change the filter type on Places
-            // Autocomplete.
-            setupPlaceChangedListener(autocomplete, mode) {
-                autocomplete.bindTo("bounds", this.map);
-                autocomplete.addListener("place_changed", () => {
-                const place = autocomplete.getPlace();
-
-                if (!place.place_id) {
-                    window.alert("Please select an option from the dropdown list.");
+            function previewRoute() {
+                if (!map || !placeIds.origin || !placeIds.destination) {
                     return;
                 }
-
-                if (mode === "ORIG") {
-                    this.originPlaceId = place.place_id;
-                } else {
-                    this.destinationPlaceId = place.place_id;
-                }
-
-                this.route();
+                directionsService.route({
+                    origin: { placeId: placeIds.origin },
+                    destination: { placeId: placeIds.destination },
+                    travelMode: google.maps.TravelMode.DRIVING,
+                }, (response, status) => {
+                    if (status === "OK") {
+                        directionsRenderer.setDirections(response);
+                    } else {
+                        window.alert("Directions request failed due to " + status);
+                    }
                 });
             }
-            route() {
-                if (!this.originPlaceId || !this.destinationPlaceId) {
-                return;
+
+            for (const field of ["origin", "destination"]) {
+                const autocomplete = new google.maps.places.Autocomplete(document.getElementById(field), { fields: ["place_id"] });
+                if (map) {
+                    autocomplete.bindTo("bounds", map);
                 }
-
-                const me = this;
-
-                this.directionsService.route(
-                {
-                    origin: { placeId: this.originPlaceId },
-                    destination: { placeId: this.destinationPlaceId },
-                    travelMode: this.travelMode,
-                },
-                (response, status) => {
-                    if (status === "OK") {
-                    me.directionsRenderer.setDirections(response);
-                    } else {
-                    window.alert("Directions request failed due to " + status);
+                autocomplete.addListener("place_changed", () => {
+                    const place = autocomplete.getPlace();
+                    if (!place.place_id) {
+                        window.alert("Please select an option from the dropdown list.");
+                        return;
                     }
-                },
-                );
+                    placeIds[field] = place.place_id;
+                    previewRoute();
+                });
             }
-            }
-
-            window.initMap = initMap;
-
+        }
     </script>
-    {% endif %}
+    <script src="https://maps.googleapis.com/maps/api/js?key={{ api_key }}&callback=initMap&libraries=places&v=weekly" defer></script>
 </body>
 </html>

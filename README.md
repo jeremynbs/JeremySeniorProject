@@ -7,10 +7,10 @@ There are no user accounts or logins.
 
 | Path | Contents |
 |---|---|
-| `src/soh/` | SOH model: `train.py`, `pipeline.py` (forecast), `dashboard.py` (Streamlit) |
+| `src/soh/` | SOH model: `train.py`, `pipeline.py` (shared model and forecast), `dashboard.py` (Streamlit) |
 | `src/trip_planner/` | Trip planner: `flask_app.py` (Google Maps), `streamlit_app.py` (OpenStreetMap) |
 | `src/api/` | REST API for cars, journeys and records (Flask, SQLite) |
-| `src/data_prep/` | Scripts that build the cleaned battery databases |
+| `src/data_prep/` | `combine_data.py`: builds `dataset_simple_3.db` from `dataset_clean3.db` |
 | `data/` | Datasets, not in Git except `samples/`. See [data/README.md](data/README.md) |
 | `models/` | Saved model weights |
 | `reports/` | Figures from training |
@@ -42,7 +42,7 @@ python -m unittest discover tests
 
 `train.py` writes `models/model.pth`. The dashboard loads `models/GNN_model.pth`.
 
-The scripts in `src/data_prep/` change the databases in `data/`. Back those up first.
+`python src/data_prep/combine_data.py` replaces the tables in `data/dataset_simple_3.db`.
 
 ## Known limits
 

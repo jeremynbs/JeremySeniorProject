@@ -18,7 +18,6 @@ venv/
 # Generated output
 /cache/
 /models/model.pth
-/src/trip_planner/templates/map.html
 
 # Unused files kept on this PC only
 /archive/

@@ -1,122 +1,79 @@
-from flask import Flask, render_template, request, session
-import os
-from dotenv import load_dotenv, dotenv_values
 import datetime
-import googlemaps
-import polyline as poly
+import os
+
 import folium
+import googlemaps
+import polyline
+from dotenv import load_dotenv
+from flask import Flask, render_template, request
 
 load_dotenv()
 
 app = Flask(__name__)
-
-# Replace with your Google Maps API key
 api_key = os.getenv("GOOGLE_API_KEY")
 gmaps = googlemaps.Client(key=api_key)
 
+SEARCH_RADIUS = 500  # meters around each searched point
+SEARCH_EVERY = 10  # search at every 10th point of the route
+
+
+def geocode(address):
+    """Return the formatted address and its (lat, lng)."""
+    result = gmaps.geocode(address)[0]
+    location = result['geometry']['location']
+    return result['formatted_address'], (location['lat'], location['lng'])
+
+
+def find_charging_stations(route):
+    """Return {"name, vicinity": (name, lat, lng)} for stations near the route."""
+    stations = {}
+    for lat, lng in route[::SEARCH_EVERY]:
+        places = gmaps.places_nearby(location={'lat': lat, 'lng': lng}, radius=SEARCH_RADIUS, keyword='charging station')
+        for place in places['results']:
+            location = place['geometry']['location']
+            stations[f"{place['name']}, {place['vicinity']}"] = (place['name'], location['lat'], location['lng'])
+    return stations
+
+
+def build_map(origin, destination, route, stations):
+    center = ((origin[0] + destination[0]) / 2, (origin[1] + destination[1]) / 2)
+    route_map = folium.Map(location=center, zoom_start=11.5)
+    folium.PolyLine(route, color="blue", weight=2.5, opacity=1).add_to(route_map)
+    for name, lat, lng in stations.values():
+        folium.Marker([lat, lng], popup=name).add_to(route_map)
+    return route_map.get_root().render()
+
+
 @app.route('/', methods=['GET', 'POST'])
 def index():
-    
-    if request.method == 'POST':
-        origin = str(request.form['origin'])
-        destination = str(request.form['destination'])
-        time = datetime.datetime.now()
+    if request.method == 'GET':
+        return render_template('planATrip.html', api_key=api_key)
 
-        car_power = float(request.form['car_power'])
-        car_max_distance = float(request.form['car_max_distance'])
+    origin = request.form['origin']
+    destination = request.form['destination']
+    car_power = float(request.form['car_power'])
+    car_max_distance = float(request.form['car_max_distance'])
 
-        # Geocode the origin and destination addresses
-        origin_addr = gmaps.geocode(origin)[0]['formatted_address']
-        destination_addr = gmaps.geocode(destination)[0]['formatted_address']
+    origin_address, origin_location = geocode(origin)
+    destination_address, destination_location = geocode(destination)
+    directions = gmaps.directions(origin_address, destination_address, mode="driving", departure_time=datetime.datetime.now(), units="metric")[0]
 
-        origin_geometry = (gmaps.geocode(origin)[0]['geometry']['location']['lat'], gmaps.geocode(origin)[0]['geometry']['location']['lng'])
-        destination_geometry = (gmaps.geocode(destination)[0]['geometry']['location']['lat'], gmaps.geocode(destination)[0]['geometry']['location']['lng'])
+    route_distance = directions['legs'][0]['distance']['value'] / 1000  # kilometers
+    route = polyline.decode(directions['overview_polyline']['points'])
+    stations = find_charging_stations(route)
 
-        # print("#"*100, origin_geometry, destination_geometry, time, "#"*100, sep="\n")
+    # Estimate battery use from route distance and vehicle efficiency
+    battery_power_needed = route_distance * (car_power / car_max_distance)
 
-        # Use Google Maps API to calculate the route
-        directions_result = gmaps.directions(origin_addr, destination_addr, mode="driving", departure_time=time, units="metric")
+    return render_template('planATrip.html',
+                           api_key=api_key,
+                           origin=origin,
+                           destination=destination,
+                           route_distance=route_distance,
+                           battery_power_estimate=round(battery_power_needed / car_power * 100, 2),
+                           charging_stations=stations,
+                           map_html=build_map(origin_location, destination_location, route, stations))
 
-        # Extract route distance and charging stations along the route
-        route_distance = directions_result[0]['legs'][0]['distance']['value']/1000  # Distance in kilometers
-
-        # extract polyline
-        polyline = poly.decode(directions_result[0]['overview_polyline']['points'])
-        print("#"*100, polyline, "#"*100, sep="\n")
-
-        # Divide polyline into segments
-        segment_size = 1  # Adjust segment size as needed
-        segments = []
-        for i in range(0, int(len(polyline)), segment_size):
-            segment = polyline[i:i+segment_size]
-            segments.append(segment)
-            # print("#"*100, segment, "#"*100, sep="\n")
-
-        print("#"*100, segments, "#"*100, sep="\n")
-        print("#"*100, segments[0], "#"*100, sep="\n")
-
-        # Make Places API requests for each segment
-        charging_stations = {}
-
-        folium_polyline = []
-
-        for each in segments:
-            lat, lng = each[0]
-            segment = (lat, lng)
-            folium_polyline.append(segment)
-
-        center_lat = (origin_geometry[0]+destination_geometry[0])/2
-        center_lng = (origin_geometry[1]+destination_geometry[1])/2
-
-        map = folium.Map(location=(center_lat, center_lng), zoom_start=11.5)
-
-        folium.PolyLine(folium_polyline, color="blue", weight=2.5, opacity=1).add_to(map)
-
-        map.save('./src/trip_planner/templates/map.html')
-
-        charging_stations_geometry = []
-
-        for i in range(0, len(segments), 10):
-            segment = segments[i]
-            # print("#"*100, segment, "#"*100, sep="\n")
-            lat, lng = segment[0]
-            location = {'lat': lat, 'lng': lng}
-            # print("#"*100, location, "#"*100, sep="\n")
-            places_result = gmaps.places_nearby(location=location, radius=500, keyword='charging station')
-            # print("#"*100, places_result, "#"*100, sep="\n")
-            
-            for place in places_result['results']:
-                charging_stations[(place['name'] + ", " + place['vicinity'])] = place['geometry']['location']
-                folium.Marker([place['geometry']['location']['lat'], place['geometry']['location']['lng']], popup=place['name']).add_to(map)
-                charging_stations_geometry.append([
-                    place['geometry']['location']['lat'],
-                    place['geometry']['location']['lng']
-                ])
-            
-        print("#"*100, charging_stations_geometry, "#"*100, sep="\n")
-
-        # print("#"*100, places_result, "#"*100, sep="\n")
-
-        map.save('./src/trip_planner/templates/map.html')
-
-        # Estimate battery power based on route distance and vehicle efficiency (adjust as needed)
-        battery_power_needed_estimate = route_distance * (car_power / car_max_distance)
-        battery_power_estimate = round(battery_power_needed_estimate/car_power * 100, 2)
-
-        return render_template('planATrip.html', api_key=api_key, 
-                               origin=origin, 
-                               destination=destination, 
-                               route_distance=route_distance, 
-                               charging_stations=charging_stations, 
-                               battery_power_estimate=battery_power_estimate, 
-                               map=map,
-                               center_lat=center_lat,
-                               center_lng=center_lng,
-                               charging_stations_geometry=charging_stations_geometry,
-                               origin_geometry=origin_geometry,
-                               destination_geometry=destination_geometry)
-
-    return render_template('planATrip.html', api_key=api_key, origin='', destination='', route_distance=0, charging_stations=[], battery_power_estimate=0)
 
 if __name__ == '__main__':
     app.run(debug=True)

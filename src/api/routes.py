@@ -27,12 +27,6 @@ def drop_tables():
     tables.drop_tables()
     return jsonify({'message': 'Tables dropped successfully'})
 
-# API route for closing the connection
-@app.route('/close', methods=['POST'])
-def close():
-    tables.close()
-    return jsonify({'message': 'Connection closed successfully'})
-
 ##################################
 # API routes for inserting data
 ##################################
