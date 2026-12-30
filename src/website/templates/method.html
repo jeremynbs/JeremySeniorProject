@@ -1,12 +1,13 @@
 {% extends 'base.html' %}
 {% block title %}Method{% endblock %}
+{% block description %}How the battery health forecast was built and tested, and where its limits are.{% endblock %}
 {% block content %}
 <article>
   <h1>How the forecast was built</h1>
   <p class="lead">We started with a graph neural network, found that it did not work, and compared several other models in a fair test.</p>
 
   <h2>First attempt: a graph neural network</h2>
-  <p>The first version was a graph neural network (GNN) that treated each row of battery data as a point linked to the next. We compared it with the simplest possible method, which always guesses the average health. On its own training data, the GNN did worse than that guess, with an R² of -0.67. Its forecasts also climbed to almost 100 % health and stayed there.</p>
+  <p>The first version was a graph neural network (GNN) that treated each row of battery data as a point linked to the next. We compared it with the simplest possible method, which always guesses the average health. On its own training data, the GNN did worse than that guess, with an R² of -0.67. Its forecasts also climbed to almost 100% health and stayed there.</p>
   <p>The data was part of the problem. The training file had 5,000 rows but only 79 different ones, and we could not trace where its health values came from. This says that our first model failed, not that GNNs cannot work for batteries.</p>
 
   <h2>Better data</h2>
@@ -30,7 +31,7 @@
   <p><a href="{{ url_for('metrics') }}">See the results</a></p>
 
   <h2>Range in cold weather</h2>
-  <p>A straight line was fitted to 66 BMW i3 trips: energy use is flat above 20 °C and rises as it gets colder. The planner divides the car's range by that rise.</p>
+  <p>A straight line was fitted to 66 BMW i3 trips: energy use is flat above 20 °C and rises as it gets colder. The trip planner divides the car's range by that rise.</p>
 
   <h2>Limits</h2>
   <ul>

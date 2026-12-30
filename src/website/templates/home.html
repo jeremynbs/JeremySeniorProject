@@ -1,23 +1,24 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import battery %}
 {% block title %}Home{% endblock %}
-{% block head %}<script src="{{ url_for('plotly_js') }}"></script>{% endblock %}
+{% block description %}See how two lab battery cells lose health with age, and how well their loss can be forecast.{% endblock %}
+{% block head %}<script src="{{ url_for('plotly_js') }}" defer></script>{% endblock %}
 {% block content %}
 {% set start = [30, stored|length - 1]|min %}
 <section class="hero" data-stored="{{ stored|tojson }}" data-cycled="{{ cycled|tojson }}">
   <div>
-    <h1>Same age. Very different batteries.</h1>
-    <p class="lead">Two real lab cells. One was only stored, the other was charged and discharged again and again. Drag to age them.</p>
-    <label class="slider">Days since the first check-up <output data-for="day">{{ start * 10 }}</output>
+    <h1>Same age, different health</h1>
+    <p class="lead">Two lab cells over the same number of days. One was only stored, the other was charged and discharged again and again.</p>
+    <label class="slider">Days since the first check-up <output data-for="day" aria-live="off">{{ start * 10 }}</output>
       <input type="range" min="0" max="{{ stored|length - 1 }}" value="{{ start }}" aria-valuetext="{{ start * 10 }} days">
     </label>
     <p class="actions"><a class="button" href="{{ url_for('battery_health') }}">Forecast a Battery</a> <a class="button plain" href="{{ url_for('range_planner') }}">Plan a Trip</a></p>
   </div>
   <div class="vessels">
-    {% for name, value, label, detail in [('stored', stored[start], 'Stored', 'at 45 °C and 20 % charge'), ('cycled', cycled[start], 'Cycled', 'all the time')] %}
+    {% for name, value, label, detail in [('stored', stored[start], 'Stored', 'at 45 °C and 20% charge'), ('cycled', cycled[start], 'Cycled', 'all the time')] %}
     <div>
       {{ battery(value, upright=True) }}
-      <p class="reading"><output data-for="{{ name }}">{{ '%.1f'|format(value) }}</output> %</p>
+      <p class="reading"><output data-for="{{ name }}" aria-live="off">{{ '%.1f'|format(value) }}</output>%</p>
       <p><strong>{{ label }}</strong> {{ detail }}</p>
     </div>
     {% endfor %}
@@ -27,13 +28,13 @@
 
 <section class="split">
   <div>
-    <h2>We forecast the loss before it happens</h2>
-    <p>Give the model a few capacity check-ups and it estimates battery health up to 120 days ahead. On cells it had never seen, it was off by {{ '%.1f'|format(error) }} points on average. Simply continuing the past rate was off by {{ '%.1f'|format(baseline) }}.</p>
+    <h2>Forecasting the loss</h2>
+    <p>Give the model a few capacity check-ups and it estimates battery health up to 120 days ahead. On cells it had never seen, it was off by {{ '%.1f'|format(error) }} points on average. Continuing the past rate was off by {{ '%.1f'|format(baseline) }}.</p>
     <p><a href="{{ url_for('metrics') }}">See how accurate it is</a></p>
   </div>
   <figure class="card">
     <div role="img" aria-label="Line chart of {{ cells }} lab cells losing health over time. Stored cells keep over 90 percent. Cycled cells fall to between 55 and 85 percent.">{{ chart|safe }}</div>
-    <figcaption>All {{ cells }} lab cells. Each line is one cell.</figcaption>
+    <figcaption>{{ cells }} of the {{ all_cells }} lab cells, one line each. The others had fewer than three check-ups.</figcaption>
   </figure>
 </section>
 {% endblock %}

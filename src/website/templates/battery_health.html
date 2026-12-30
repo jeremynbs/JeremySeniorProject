@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import battery %}
-{% block title %}Battery{% endblock %}
-{% block head %}<script src="{{ url_for('plotly_js') }}"></script>{% endblock %}
+{% block title %}{% if error %}Error: {% endif %}Battery{% endblock %}
+{% block description %}Forecast the health of a lab cell or your own battery up to 120 days ahead.{% endblock %}
+{% block head %}<script src="{{ url_for('plotly_js') }}" defer></script>{% endblock %}
 {% block content %}
 {% set own = request.method == 'POST' %}
 <h1>Battery health forecast</h1>
@@ -15,7 +16,7 @@
     <label>Cell
       <select name="cell">{% for name, size in cells.items() %}<option{% if name == cell %} selected{% endif %} value="{{ name }}" data-max="{{ size - 1 }}">{{ name }}, {{ size }} check-ups</option>{% endfor %}</select>
     </label>
-    <label class="slider">Check-ups the model may see <output>{{ known }}</output>
+    <label class="slider">Check-ups the model may see <output aria-live="off">{{ known }}</output>
       <input type="range" name="known" min="2" max="{{ cells[cell] - 1 }}" value="{{ known }}">
     </label>
     <noscript><button>Show Forecast</button></noscript>
@@ -28,7 +29,8 @@
     <p class="actions"><button>Forecast My Battery</button> <a href="{{ url_for('example_file') }}">Download an example file</a></p>
   </form>
 </div>
-<div id="result" aria-live="polite">
+<p class="hidden" role="status"></p>
+<div id="result">
 {% if gauges %}
 {% set last = gauges|last %}
 <section class="card forecast-card">
@@ -38,12 +40,12 @@
     <legend class="hidden">Show the battery at</legend>
     {% for label, value, margin in gauges %}
     <label><input type="radio" name="when" data-value="{{ value }}" data-margin="{{ margin or 0 }}"{% if loop.last %} checked{% endif %}>
-      <span>{{ label }}</span><strong>{{ '%.1f'|format(value) }} %</strong><small>{{ '± %.1f points'|format(margin) if margin else 'measured' }}</small></label>
+      <span>{{ label }}</span><strong>{{ '%.1f'|format(value) }}%</strong><small>{{ '± %.1f points'|format(margin) if margin else 'measured' }}</small></label>
     {% endfor %}
   </fieldset>
   {% if worn %}<p class="notice">Worn batteries can lose health suddenly. The model often misses this, so real health may be much lower.</p>{% endif %}
   <div role="img" aria-label="Chart of measured battery health and the forecast above">{{ chart|safe }}</div>
-  <p class="small">The first check-up counts as 100 % health. In tests, about 80 % of errors were within the ± range.
+  <p class="small">The first check-up counts as 100% health. In tests, about 80% of errors were within the ± range.
     {% if later %}Hollow points show what was measured later. The model used here never saw this cell or others aged under the same conditions.{% endif %}
     The lab cells aged faster than normal, so forecasts for batteries in cars are not proven.</p>
 </section>

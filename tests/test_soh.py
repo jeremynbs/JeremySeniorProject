@@ -9,6 +9,7 @@ import pandas as pd
 
 ROOT = os.path.join(os.path.dirname(__file__), '..')
 sys.path.insert(0, os.path.join(ROOT, 'src', 'soh'))
+import charts
 import evaluate
 from pipeline import FEATURES, features, forecast, new_model, to_history, training_pairs
 
@@ -71,6 +72,20 @@ class SohTest(unittest.TestCase):
         self.assertAlmostEqual(ranges.loc['Worse', 'error'], 3)
         self.assertAlmostEqual(ranges.loc['Worse', 'extra_low'], 2)
         self.assertEqual(ranges.index[0], evaluate.MODEL)
+
+    def test_chart_colors_keep_their_meaning(self):
+        methods = ['No change', 'Average rate continues', evaluate.MODEL, 'LSTM', 'Transformer']
+        ranges = pd.DataFrame({'error': [9, 4, 1, 2, 3], 'low': [8, 3, 0.5, 1.5, 2.5], 'high': [10, 5, 1.5, 2.5, 3.5]}, index=methods)
+        days = ['1-45', '46-75', '76-120', '121-180']
+        dots = charts.plot_comparison(ranges).data[0]
+        colors = dict(zip(dots.y, dots.marker.color))
+        self.assertEqual(colors[charts.wrap_label(evaluate.MODEL)], '#f47230')
+        self.assertNotIn('#257de0', colors.values())
+        for fig in (charts.plot_errors(pd.DataFrame(1.0, index=methods, columns=days)),
+                    charts.plot_groups(pd.DataFrame(1.0, index=['AC1'], columns=methods))):
+            colors = {trace.name: trace.marker.color for trace in fig.data if trace.name}
+            self.assertEqual(colors[evaluate.MODEL], '#f47230')
+            self.assertNotIn('#257de0', colors.values())
 
     def test_networks_ignore_padding_and_each_other(self):
         try:

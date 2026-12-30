@@ -12,14 +12,14 @@ def show_forecast(history, model, later=None):
     soh, margins = forecast(model, history, HORIZONS), typical_errors()
     now = history['soh'].iloc[-1]
     columns = st.columns(len(HORIZONS) + 1)
-    columns[0].metric('Health now', f'{now * 100:.1f} %')
+    columns[0].metric('Health now', f'{now * 100:.1f}%')
     for column, days, value, margin in zip(columns[1:], HORIZONS, soh, margins):
-        column.metric(f'In {days} days', f'{value * 100:.1f} %', f'{(value - now) * 100:.1f} points')
+        column.metric(f'In {days} days', f'{value * 100:.1f}%', f'{(value - now) * 100:.1f} points')
         column.caption(f'± {margin * 100:.1f} points')
     st.plotly_chart(plot_forecast(history, soh, margins, later), use_container_width=True)
     if soh[-1] < LOW_SOH:
         st.warning('Worn batteries can lose health suddenly. The model often misses this, so real health may be much lower.')
-    st.caption('The first check-up counts as 100 % health. In tests on unseen lab cells, about 80 % of errors were within the ± range. '
+    st.caption('The first check-up counts as 100% health. In tests on unseen lab cells, about 80% of errors were within the ± range. '
                'The lab cells aged faster than normal, so the model is not validated for batteries in cars.')
 
 
@@ -52,7 +52,7 @@ def show_accuracy():
     errors = (predictions[MODEL] - pairs['loss']).abs() * 100
     columns = st.columns(3)
     columns[0].metric('Average error', f"{table.loc[MODEL, 'all']:.1f} points")
-    columns[1].metric('Forecasts within 3 points', f'{(errors <= 3).mean() * 100:.0f} %')
+    columns[1].metric('Forecasts within 3 points', f'{(errors <= 3).mean() * 100:.0f}%')
     columns[2].metric('Average error of the best simple method', f"{table.loc[SIMPLE_METHODS, 'all'].min():.1f} points")
     st.subheader('Average error by days ahead')
     st.plotly_chart(plot_errors(table), use_container_width=True)

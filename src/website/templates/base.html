@@ -13,13 +13,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}{% endblock %} | EV Battery Health</title>
-  <link rel="icon" href="data:,">
+  <meta name="description" content="{% block description %}Student research on forecasting the health of electric car batteries.{% endblock %}">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {% block head %}{% endblock %}
   <script src="{{ url_for('static', filename='site.js') }}" defer></script>
 </head>
 <body>
-  <div class="backdrop" aria-hidden="true"></div>
   <a class="skip" href="#content">Skip to content</a>
   <header class="topbar glass">
     <a class="brand" href="{{ url_for('home') }}">EV Battery Health</a>

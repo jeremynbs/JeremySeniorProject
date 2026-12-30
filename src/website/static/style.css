@@ -1,12 +1,8 @@
-/* Blue is measured and orange is forecast in every battery and forecast chart. Buttons and links stay black or white so these two keep their meaning. */
+/* Blue is measured and orange is the forecast of our model, except in the charts by cell type, where blue is the AC cells. Buttons and links stay black or white so these two keep their meaning. */
 :root {
   color-scheme: light dark;
   --bg: #edf1f7;
   --card: #ffffff;
-  --material: rgba(255, 255, 255, .74);
-  --glow-1: #a9cdfb;
-  --glow-2: #ffd3b5;
-  --glow-3: #c9e6ef;
   --shine: rgba(255, 255, 255, .95);
   --shade: rgba(20, 40, 80, .16);
   --label: #000000;
@@ -14,7 +10,7 @@
   --separator: #c9c9ce;
   --grid: #e5e5ea;
   --control: rgba(110, 118, 135, .18);
-  --track: #b9bec8;
+  --track: #666d7a;
   --selected: #ffffff;
   --field-line: #85858b;
   --on-label: #ffffff;
@@ -30,10 +26,6 @@
   :root {
     --bg: #05070c;
     --card: #1c1c1e;
-    --material: rgba(36, 38, 46, .72);
-    --glow-1: #0d3566;
-    --glow-2: #54250f;
-    --glow-3: #0e3a45;
     --shine: rgba(255, 255, 255, .34);
     --shade: rgba(0, 0, 0, .5);
     --label: #ffffff;
@@ -41,7 +33,7 @@
     --separator: #3a3a3c;
     --grid: #343437;
     --control: rgba(150, 156, 172, .24);
-    --track: #50535c;
+    --track: #8a8e98;
     --selected: #636366;
     --field-line: #7c7c82;
     --on-label: #000000;
@@ -58,8 +50,7 @@
 * { box-sizing: border-box; }
 html { scroll-padding-top: 5rem; }
 body { margin: 0; background: var(--bg); color: var(--label); font: 1.0625rem/1.5 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
-.backdrop { position: fixed; inset: 0; z-index: -1; background: radial-gradient(45rem 38rem at 88% 8%, var(--glow-1), transparent 70%), radial-gradient(42rem 34rem at 6% 62%, var(--glow-2), transparent 70%), radial-gradient(40rem 34rem at 78% 105%, var(--glow-3), transparent 70%), var(--bg); }
-a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--field-line); }
+a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--label-2); }
 :focus-visible { outline: 3px solid var(--label); outline-offset: 3px; }
 .hidden, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip:focus { position: fixed; z-index: 3; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--card); }
@@ -67,9 +58,9 @@ a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--fie
 /* Liquid Glass is for navigation, controls and the panels over the map. site.js adds the bent edges. */
 .glass, .plain { background: var(--glass); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); box-shadow: inset 1px 1.5px 1px -.5px var(--shine), inset -1px -1.5px 1px -.5px var(--shine), inset 0 0 0 .5px var(--shine), 0 10px 34px var(--shade); }
 .panel { background: var(--panel); }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .glass, .plain, .card, .people { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .glass, .plain { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .topbar { position: sticky; top: .9rem; z-index: 3; display: flex; align-items: center; gap: 1.5rem; width: fit-content; max-width: calc(100% - 2rem); min-height: 3.5rem; margin: .9rem auto 0; padding: 0 .4rem 0 1.4rem; border-radius: 99px; }
-.brand { font-weight: 700; letter-spacing: -.01em; text-decoration: none; padding: .6rem 0; white-space: nowrap; }
+.brand { font-size: .875rem; text-decoration: none; padding: .6rem 0; white-space: nowrap; }
 .topbar nav { display: flex; gap: .1rem; }
 .topbar nav a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 99px; font-size: .9375rem; text-decoration: none; white-space: nowrap; transition: background-color .2s; }
 .topbar nav a:hover { background: color-mix(in srgb, var(--label) 7%, transparent); }
@@ -89,18 +80,21 @@ nav a[aria-current]::before { content: ''; position: absolute; inset: 0; z-index
 nav.research { display: none; }
 
 main { max-width: 70.5rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+main :where(p, li, dd) { max-width: 38rem; }
 footer { max-width: 70.5rem; margin: 0 auto; padding: 1.25rem; color: var(--label-2); font-size: .8125rem; }
+footer p { max-width: 34rem; }
 
-h1, h2 { text-wrap: balance; font-weight: 700; }
-h1 { font-size: clamp(2.25rem, 5.6vw, 4rem); line-height: 1.04; letter-spacing: -.035em; margin: 0 0 1.5rem; }
-h2 { font-size: 1.375rem; line-height: 1.27; letter-spacing: -.015em; margin: 2.75rem 0 .75rem; }
+/* Unbounded is wide and round like the batteries, so it is set smaller than the text font would be */
+h1, h2, .brand, .vessels .reading, .readings strong { font-family: Unbounded, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-weight: 600; }
+h1, h2 { text-wrap: balance; }
+h1 { font-size: clamp(1.75rem, 4.4vw, 3.25rem); line-height: 1.12; letter-spacing: -.03em; margin: 0 0 1.5rem; }
+h2 { font-size: 1.125rem; line-height: 1.35; letter-spacing: -.015em; margin: 2.75rem 0 .75rem; }
 .lead { font-size: 1.25rem; line-height: 1.45; color: var(--label-2); max-width: 38rem; margin: 0 0 2rem; }
-.small, figcaption { font-size: .875rem; color: var(--label-2); }
+.small, figcaption { max-width: 34rem; font-size: .875rem; color: var(--label-2); }
 article { max-width: 44rem; margin: 0 auto; }
 article.wide { max-width: none; }
-article.wide > p { max-width: 44rem; }
-.card { background: var(--material); border-radius: 30px; padding: 1.75rem; margin: 0; box-shadow: inset 0 0 0 1px var(--shine), 0 12px 40px var(--shade); }
-.card > h2:first-child { margin-top: 0; font-size: 1.75rem; }
+.card { background: var(--card); border-radius: 30px; padding: 1.75rem; margin: 0; box-shadow: 0 1px 3px var(--shade); }
+.card > h2:first-child { margin-top: 0; font-size: 1.375rem; }
 
 /* The battery is a glass vessel. Its size is capacity when new, hatching is what is lost, the pale band is the usual forecast error. */
 .battery { --tone: var(--measured); display: block; position: relative; height: 1.75rem; margin-right: .6rem; }
@@ -127,7 +121,7 @@ article.wide > p { max-width: 44rem; }
 .vessels { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(1rem, 3vw, 2.5rem); padding-top: 1.25rem; }
 .vessels p { margin: 0; }
 .upright { height: clamp(15rem, 38vw, 26rem); margin: 0 0 1.1rem; }
-.upright .cell { border-radius: clamp(1.8rem, 4vw, 2.8rem); box-shadow: 0 0 0 1.5px var(--field-line), 0 26px 50px -18px var(--measured); }
+.upright .cell { border-radius: clamp(1.8rem, 4vw, 2.8rem); box-shadow: 0 0 0 1.5px var(--field-line); }
 .upright::after { inset: -.95rem 34% auto; width: auto; height: .75rem; border-radius: 7px 7px 0 0; }
 .upright i { inset: auto 0 0; }
 .upright .fill { width: auto; height: calc(var(--value) * 1%); transition: height .25s ease-out; }
@@ -152,9 +146,9 @@ article.wide > p { max-width: 44rem; }
 .itinerary p { margin: 0 0 .4rem; }
 .itinerary .battery { grid-column: 1 / -1; }
 .reading { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.vessels .reading { font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.1; letter-spacing: -.035em; }
+.vessels .reading { font-size: clamp(1.5rem, 3.4vw, 2.25rem); line-height: 1.1; letter-spacing: -.035em; }
 .split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2.5rem; align-items: center; margin-top: 5rem; }
-.split h2 { margin-top: 0; font-size: 1.75rem; }
+.split h2 { margin-top: 0; font-size: 1.375rem; }
 
 button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .5rem 1.4rem; border: 0; border-radius: 99px; background: var(--label); color: var(--on-label); font: inherit; font-weight: 600; box-shadow: inset 0 1px 1px rgba(255, 255, 255, .35), 0 8px 22px var(--shade); text-decoration: none; cursor: pointer; transition: opacity .15s, transform .15s; }
 button:hover, .button:hover { opacity: .85; }
@@ -168,7 +162,7 @@ input:not([type=radio], [type=range]), select { display: block; width: 100%; min
 ::placeholder { color: var(--label-2); opacity: 1; }
 .slider { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .slider span, .slider > output { color: var(--label); font-weight: 600; font-variant-numeric: tabular-nums; }
-input[type=range] { flex: 0 0 100%; min-height: 2.75rem; margin: 0; cursor: pointer; appearance: none; background: linear-gradient(var(--label) 0 0) 0 50% / calc(1.1rem + (100% - 2.2rem) * var(--at, 0)) .4rem no-repeat, linear-gradient(var(--track) 0 0) 50% / 100% .4rem no-repeat; border-radius: 99px; }
+input[type=range] { flex: 0 0 100%; min-height: 2.75rem; margin: 0; cursor: pointer; appearance: none; background: linear-gradient(var(--label) 0 0) 0 50% / calc(1.1rem + (100% - 2.2rem) * var(--at, 0)) .4rem no-repeat, linear-gradient(var(--track) 0 0) 50% / 100% .2rem no-repeat; border-radius: 99px; }
 input[type=range]::-webkit-slider-thumb { appearance: none; width: 2.2rem; height: 1.5rem; border-radius: 99px; background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .25), 0 3px 10px rgba(0, 0, 0, .28); transition: transform .2s, background-color .2s; }
 input[type=range]::-moz-range-thumb { border: 0; width: 2.2rem; height: 1.5rem; border-radius: 99px; background: #fff; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .25), 0 3px 10px rgba(0, 0, 0, .28); }
 input[type=range]:active::-webkit-slider-thumb { transform: scale(1.25); background: rgba(255, 255, 255, .55); }
@@ -195,10 +189,13 @@ label:has(input[type=radio]:focus-visible) { outline: 3px solid var(--label); ou
 .readings label { position: relative; display: grid; margin: 0; padding: .75rem 1rem; border-radius: 20px; cursor: pointer; }
 .readings label:hover { background: color-mix(in srgb, var(--label) 5%, transparent); }
 .readings label:has(:checked) { background: var(--control); }
-.readings strong { font-size: 1.75rem; line-height: 1.25; letter-spacing: -.02em; color: var(--label); font-variant-numeric: tabular-nums; }
+.readings strong { font-size: 1.375rem; line-height: 1.5; letter-spacing: -.02em; color: var(--label); font-variant-numeric: tabular-nums; }
 .readings small { font-size: .8125rem; }
 .notice { background: var(--warn); color: var(--label); padding: .85rem 1rem; border-radius: 12px; margin: 1rem 0; }
 .notice.error { background: var(--error); }
+.contents { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.75rem; }
+.contents a { display: flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border-radius: 99px; background: var(--control); font-size: .9375rem; text-decoration: none; transition: background-color .2s; }
+.contents a:hover { background: color-mix(in srgb, var(--label) 7%, var(--control)); }
 
 /* Trip page: the map is the page, and the panels float over it */
 main:has(.planner) { max-width: none; padding: 0; margin-top: -4.4rem; }
@@ -206,8 +203,8 @@ main:has(.planner) { max-width: none; padding: 0; margin-top: -4.4rem; }
 .panel { position: absolute; top: 5.6rem; width: min(23rem, 31vw); max-height: calc(100% - 8rem); overflow-y: auto; padding: 1.5rem; border-radius: 30px; scrollbar-width: thin; }
 form.panel { left: 1.25rem; }
 section.panel { right: 1.25rem; }
-.panel h1 { font-size: 1.75rem; letter-spacing: -.025em; margin-bottom: 1.1rem; }
-.panel h2 { margin-top: 0; font-size: 1.75rem; letter-spacing: -.025em; }
+.panel h1 { font-size: 1.25rem; margin-bottom: 1.1rem; }
+.panel h2 { margin-top: 0; font-size: 1.25rem; }
 .panel button { width: 100%; }
 .panel .slider { margin-bottom: 0; }
 .panel label { margin-bottom: .75rem; }
@@ -227,13 +224,14 @@ tbody th { font-weight: 600; }
 .numbers td { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .best > * { font-weight: 700; }
 .terms dt { font-weight: 600; margin-top: 1rem; }
-.terms dd { margin: 0; max-width: 44rem; color: var(--label-2); }
-.people { list-style: none; padding: 0 1.5rem; border-radius: 30px; background: var(--material); box-shadow: inset 0 0 0 1px var(--shine), 0 12px 40px var(--shade); }
-.people li { display: flex; justify-content: space-between; gap: 1.5rem; text-align: right; padding: .8rem 0; color: var(--label-2); }
+.terms dd { margin: 0; color: var(--label-2); }
+.people { list-style: none; padding: 0 1.5rem; border-radius: 30px; background: var(--card); box-shadow: 0 1px 3px var(--shade); }
+.people li { max-width: none; display: flex; justify-content: space-between; gap: 1.5rem; text-align: right; padding: .8rem 0; color: var(--label-2); }
 .people li + li { border-top: 1px solid var(--separator); }
 .people strong { color: var(--label); }
 
 @media (max-width: 56rem) {
+  html { scroll-padding: .75rem 0 calc(5.5rem + env(safe-area-inset-bottom)); }
   .topbar nav { display: none; }
   .topbar { position: relative; top: 0; padding: 0 1.4rem; min-height: 2.75rem; }
   .tabbar { position: fixed; z-index: 3; inset: auto .9rem calc(.75rem + env(safe-area-inset-bottom)); display: flex; padding: .3rem; border-radius: 99px; }
@@ -245,6 +243,10 @@ tbody th { font-weight: 600; }
   main { padding: 1.5rem 1rem 2rem; }
   footer { padding: 1rem 1rem calc(7rem + env(safe-area-inset-bottom)); }
   .split, .hero { grid-template-columns: minmax(0, 1fr); }
+  /* Numbers and names go above the batteries, else the tab bar hides them. The margin is room for the cap. */
+  .vessels > div { display: flex; flex-direction: column; }
+  .vessels .upright { order: 1; margin-top: auto; }
+  .vessels p:last-child { margin-bottom: 1.2rem; }
   .split { margin-top: 3.5rem; gap: 1.5rem; }
   .card { padding: 1.1rem; border-radius: 26px; }
   .readings { grid-template-columns: repeat(2, 1fr); }

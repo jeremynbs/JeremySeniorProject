@@ -67,7 +67,7 @@ Average error in SOH percentage points, on lab cells whose whole test group was 
 | **Gradient boosting (used)** | 1.06 | 1.76 | 2.63 | 3.69 | 2.26 |
 
 The settings of every model were tuned without seeing the test group. They build on earlier experiments with the same data, so the errors may still be slightly optimistic.
-With only 14 test groups, the Transformer, tree models and LSTM are too close to call. The Metrics page shows the 95 % ranges.
+With only 14 test groups, the Transformer, tree models and LSTM are too close to call. The Metrics page shows the 95% ranges.
 The networks do very well on stored cells and poorly on two groups of charged and discharged cells.
 
 ## Known limits

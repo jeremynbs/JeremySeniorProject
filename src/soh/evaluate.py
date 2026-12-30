@@ -43,7 +43,7 @@ def group_errors(pairs, predictions):
 
 
 def error_ranges(pairs, predictions, draws=4000):
-    """Return each method's average error with a 95 % range, and the range of its difference from the main model.
+    """Return each method's average error with a 95% range, and the range of its difference from the main model.
 
     Whole test groups are redrawn, because forecasts within a group are not independent.
     """
@@ -63,7 +63,7 @@ def main():
     print("Average error in SOH percentage points, by days ahead:")
     predictions = predict_losses(pairs)
     print(error_table(pairs, predictions).round(2).to_string())
-    print("With 95 % ranges, and how much worse than the main model:")
+    print("With 95% ranges, and how much worse than the main model:")
     print(error_ranges(pairs, predictions).round(2).to_string())
 
 

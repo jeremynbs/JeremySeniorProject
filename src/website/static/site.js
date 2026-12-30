@@ -8,15 +8,40 @@ function paintCharts() {
   }));
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintCharts);
-paintCharts();
+// The charts draw in module scripts, which run after this file
+addEventListener('DOMContentLoaded', paintCharts);
+
+// After a trip, go to the wrong field, the message or the result
+const outcome = document.getElementById('outcome');
+if (outcome) {
+  outcome.focus({ preventScroll: outcome.tagName === 'SECTION' });
+  if (matchMedia('(max-width: 56rem)').matches) (outcome.closest('label') || outcome).scrollIntoView();
+}
+
+// An error goes away when its field is changed
+document.addEventListener('input', event => {
+  if (event.target.getAttribute('aria-invalid') !== 'true') return;
+  event.target.removeAttribute('aria-invalid');
+  event.target.removeAttribute('aria-describedby');
+  document.getElementById('error')?.remove();
+});
+
+// A wide table can be scrolled by keyboard only while it overflows
+const overflow = new ResizeObserver(entries => entries.forEach(({ target }) => {
+  const box = target.closest('.scroll');
+  if (box.scrollWidth > box.clientWidth) box.tabIndex = 0;
+  else box.removeAttribute('tabindex');
+}));
+document.querySelectorAll('.scroll, .scroll > table').forEach(element => overflow.observe(element));
 
 // Every slider shows its value and fills its track up to the thumb
-const fillTrack = input => input.style.setProperty('--at', (input.value - input.min) / (input.max - input.min || 1));
-document.querySelectorAll('input[type=range]').forEach(fillTrack);
+const showSlider = input => {
+  input.style.setProperty('--at', (input.value - input.min) / (input.max - input.min || 1));
+  if (!input.closest('.hero')) input.closest('.slider').querySelector('output').value = input.value;
+};
+document.querySelectorAll('input[type=range]').forEach(showSlider);
 document.addEventListener('input', event => {
-  if (event.target.type !== 'range') return;
-  fillTrack(event.target);
-  if (!event.target.closest('.hero')) event.target.closest('.slider').querySelector('output').value = event.target.value;
+  if (event.target.type === 'range') showSlider(event.target);
 });
 
 // Real glass bends what is behind its edges. Only Chromium can do that behind an element, others keep the blur.
@@ -87,7 +112,8 @@ if (hero) {
       slosh(batteries[i]);
     });
     hero.querySelector('[data-for=day]').value = slider.value * 10;
-    slider.setAttribute('aria-valuetext', `${slider.value * 10} days`);
+    const [stored, cycled] = health.map(values => values[slider.value].toFixed(1));
+    slider.setAttribute('aria-valuetext', `${slider.value * 10} days, stored ${stored}%, cycled ${cycled}%`);
   };
   slider.addEventListener('input', show);
   show();
@@ -111,8 +137,7 @@ if (labForm) {
   labForm.addEventListener('change', async () => {
     const known = labForm.known;
     known.max = labForm.cell.selectedOptions[0].dataset.max;
-    known.closest('label').querySelector('output').value = known.value;
-    fillTrack(known);
+    showSlider(known);
     const url = `?${new URLSearchParams(new FormData(labForm))}`;
     const result = document.getElementById('result');
     const request = ++latest;
@@ -122,6 +147,7 @@ if (labForm) {
       if (!response.ok) throw new Error(response.status);
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
       if (request !== latest) return;
+      const chosen = [...result.querySelectorAll('[name=when]')].findIndex(radio => radio.checked);
       result.replaceChildren(...page.getElementById('result').childNodes);
       // Scripts in inserted HTML only run when they are created again
       result.querySelectorAll('script').forEach(old => {
@@ -131,6 +157,18 @@ if (labForm) {
       });
       history.replaceState(null, '', url);
       paintCharts();
+      const reading = result.querySelectorAll('[name=when]')[chosen];
+      if (reading) {
+        reading.checked = true;
+        reading.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      const shown = result.querySelector('[name=when]:checked');
+      if (shown) {
+        const [label, value, margin] = [...shown.parentElement.querySelectorAll('span, strong, small')].map(part => part.textContent);
+        const warning = result.querySelector('.notice')?.textContent;
+        const status = `${result.querySelector('h2').textContent}. ${label} ${value} ${margin}`;
+        document.querySelector('[role=status]').textContent = warning ? `${status}. ${warning}` : status;
+      }
     } catch {
       if (request === latest) location.search = url;
     }

@@ -1,4 +1,7 @@
-"""Charts shared by the dashboard and the website. Blue is measured, orange is forecast."""
+"""Charts shared by the dashboard and the website. Blue is measured and orange is the forecast of our model.
+
+Other models and the cell types have their own colors. In the charts by cell type, blue is the AC cells.
+"""
 import textwrap
 
 import pandas as pd
@@ -8,11 +11,12 @@ from evaluate import MODEL
 from lab import HORIZONS
 from pipeline import to_history
 
-BLUE, ORANGE, GREEN, GRAY = '#257de0', '#f47230', '#00b894', '#878787'
+BLUE, ORANGE, GRAY = '#257de0', '#f47230', '#878787'
+MODEL_COLORS = {MODEL: ORANGE, 'LSTM': '#00937a', 'Transformer': '#a855c7'}
 CELL_TYPES = {
     'AC': ('AC cells, cycled', BLUE, 'solid', 'circle'),
-    'DC': ('DC cells, cycled', ORANGE, 'dash', 'square'),
-    'Ka': ('Ka cells, stored', GREEN, 'dot', 'triangle-up'),
+    'DC': ('DC cells, cycled', '#c0448f', 'dash', 'square'),
+    'Ka': ('Ka cells, stored', '#7a8a1f', 'dot', 'triangle-up'),
 }
 
 
@@ -35,26 +39,27 @@ def plot_forecast(history, soh, margins, later=None):
 def plot_errors(table):
     days = ['1-45', '46-75', '76-120', '121-180']
     fig = go.Figure()
-    for method, color in {'No change': '#c4c4c4', 'Average rate continues': GRAY, 'LSTM': GREEN, MODEL: BLUE}.items():
+    for method, color in {'No change': '#c4c4c4', 'Average rate continues': GRAY, 'LSTM': MODEL_COLORS['LSTM'], MODEL: ORANGE}.items():
         fig.add_bar(x=[f'{d} days' for d in days], y=table.loc[method, days], name=method, marker_color=color,
                     texttemplate='%{y:.1f}', textposition='outside', cliponaxis=False)
     return fig.update_layout(yaxis_title='Error (points)', legend=dict(orientation='h', y=1.15))
 
 
 def wrap_label(text):
-    """Break a long label so that it leaves room for the bars on a phone."""
+    """Break a long label so that it leaves room for the chart on a phone."""
     return '<br>'.join(textwrap.wrap(text, 16))
 
 
 def plot_comparison(ranges):
-    """Average error of the methods, best at the top, with its 95 % range. "No change" is so far off that it would squeeze the rest."""
+    """Average error of the methods, best at the top, with its 95% range. "No change" is so far off that it would squeeze the rest."""
     ranges = ranges.drop('No change')[::-1]
-    colors = [{MODEL: BLUE, 'LSTM': GREEN}.get(method, GRAY) for method in ranges.index]
-    fig = go.Figure(go.Bar(
-        x=ranges['error'], y=[wrap_label(method) for method in ranges.index], orientation='h', marker_color=colors, text=ranges['error'].map('{:.2f}'.format),
-        textposition='inside', insidetextanchor='start', textangle=0, textfont_color=['black' if color == GREEN else 'white' for color in colors], hovertemplate='%{y}: %{x:.2f} points<extra></extra>',
-        error_x=dict(type='data', symmetric=False, array=ranges['high'] - ranges['error'], arrayminus=ranges['error'] - ranges['low'], color=ORANGE, thickness=2)))
-    return fig.update_layout(xaxis_title='Error (points)', yaxis_automargin=True)
+    colors = [MODEL_COLORS.get(method, GRAY) for method in ranges.index]
+    fig = go.Figure(go.Scatter(
+        x=ranges['error'], y=[wrap_label(method) for method in ranges.index], mode='markers+text', marker=dict(color=colors, size=12),
+        text=ranges['error'].map('{:.2f}'.format), textposition='top center', hovertemplate='%{y}: %{x:.2f} points<extra></extra>',
+        error_x=dict(type='data', symmetric=False, array=ranges['high'] - ranges['error'], arrayminus=ranges['error'] - ranges['low'], color=GRAY, thickness=2)))
+    # Extra room above and below the outer rows so that their numbers are not cut.
+    return fig.update_layout(xaxis_title='Error (points)', xaxis_rangemode='tozero', yaxis_automargin=True, yaxis_range=[-0.6, len(ranges) - 0.4])
 
 
 def plot_groups(errors):
@@ -63,20 +68,20 @@ def plot_groups(errors):
     fig = go.Figure()
     for group, row in errors.iterrows():
         fig.add_scatter(x=row, y=[group] * len(row), mode='lines', line=dict(color=GRAY, width=2), showlegend=False, hoverinfo='skip')
-    for method, color, symbol in ((MODEL, BLUE, 'circle'), ('LSTM', GREEN, 'diamond'), ('Transformer', ORANGE, 'square')):
-        fig.add_scatter(x=errors[method], y=errors.index, mode='markers', name=method, marker=dict(color=color, symbol=symbol, size=11),
+    for method, symbol in ((MODEL, 'circle'), ('LSTM', 'diamond'), ('Transformer', 'square')):
+        fig.add_scatter(x=errors[method], y=errors.index, mode='markers', name=method, marker=dict(color=MODEL_COLORS[method], symbol=symbol, size=11),
                         hovertemplate='%{y}: %{x:.1f} points')
     return fig.update_layout(xaxis_title='Average error (points)', yaxis_title='Hidden test group')
 
 
 def plot_learning(curve):
-    """Error by number of test groups used for training. The band holds the middle 80 % of the random choices."""
+    """Error by number of test groups used for training. The band holds the middle 80% of the random choices."""
     errors = curve.groupby('groups')['error']
     fig = go.Figure()
     band = dict(x=[*errors.groups], mode='lines', line_width=0, hoverinfo='skip')
     fig.add_scatter(**band, y=errors.quantile(0.9), showlegend=False)
-    fig.add_scatter(**band, y=errors.quantile(0.1), name='Middle 80 % of random choices', fill='tonexty', fillcolor='rgba(37, 125, 224, 0.2)')
-    fig.add_scatter(x=[*errors.groups], y=errors.mean(), mode='lines+markers', name='Average', line_color=BLUE, marker_size=9,
+    fig.add_scatter(**band, y=errors.quantile(0.1), name='Middle 80% of random choices', fill='tonexty', fillcolor='rgba(244, 114, 48, 0.2)')
+    fig.add_scatter(x=[*errors.groups], y=errors.mean(), mode='lines+markers', name='Average', line_color=ORANGE, marker_size=9,
                     hovertemplate='%{x} groups: %{y:.2f} points<extra></extra>')
     return fig.update_layout(xaxis_title='Test groups used for training', yaxis_title='Average error (points)', yaxis_rangemode='tozero')
 
@@ -87,7 +92,7 @@ INPUTS = {'horizon': 'Days ahead', 'soh': 'Health now', 'recent_rate': 'Recent r
 def plot_importance(importance):
     """How much the error grows when one input is shuffled."""
     importance = importance.sort_values('added_error')
-    fig = go.Figure(go.Bar(x=importance['added_error'], y=importance['input'].map(wrap_label), orientation='h', marker_color=BLUE,
+    fig = go.Figure(go.Bar(x=importance['added_error'], y=importance['input'].map(wrap_label), orientation='h', marker_color=ORANGE,
                            texttemplate='%{x:.1f}', textposition='outside', cliponaxis=False, hovertemplate='%{y}: +%{x:.2f} points<extra></extra>'))
     return fig.update_layout(xaxis_title='Added error (points)', yaxis_automargin=True)
 
@@ -113,6 +118,6 @@ def plot_aging(checkups):
         history = to_history(cell)
         label, color, dash, _ = CELL_TYPES[name[:2]]
         fig.add_scatter(x=history['age'], y=history['soh'] * 100, mode='lines', name=label, legendgroup=label, showlegend=label not in legend,
-                        line=dict(color=color, dash=dash, width=1.5), hovertemplate=f'{name}: %{{y:.1f}} % after %{{x}} days<extra></extra>')
+                        line=dict(color=color, dash=dash, width=1.5), hovertemplate=f'{name}: %{{y:.1f}}% after %{{x}} days<extra></extra>')
         legend.add(label)
     return fig.update_layout(xaxis_title='Days since first check-up', yaxis_title='Battery health (%)', height=500, legend=dict(orientation='h', y=1.1))

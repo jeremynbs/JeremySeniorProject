@@ -1,5 +1,7 @@
 """The project website. Run it from the project root: python src/website/app.py"""
+import gzip
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -32,13 +34,13 @@ STORAGE_DAYS = 400
 # The two lab cells compared on the home page
 STORED_CELL, CYCLED_CELL = 'Ka07', 'DC01'
 
-# Trip form fields: label, unit, lowest, highest, default
+# Trip form fields: label, unit with its space, lowest, highest, default
 TRIP_NUMBERS = {
-    'rated_range': ('Range when new', 'km', 50, 1000, 350),
+    'rated_range': ('Range when new', ' km', 50, 1000, 350),
     'health': ('Battery health', '%', 40, 100, 100),
     'start_charge': ('Charge at the start', '%', 10, 100, 90),
-    'temperature': ('Outside temperature', '°C', -10, 45, 20),
-    'search_radius': ('Search for chargers within', 'km', 1, 10, 3),
+    'temperature': ('Outside temperature', ' °C', -10, 45, 20),
+    'search_radius': ('Search for chargers within', ' km', 1, 10, 3),
 }
 
 
@@ -48,12 +50,22 @@ def chart(fig, height=430, top=50):
                       font=dict(family='-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif', size=13),
                       legend=dict(orientation='h', yanchor='bottom', y=1.02, xanchor='left', x=0, traceorder='normal'),
                       paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
-    return fig.to_html(full_html=False, include_plotlyjs=False, config={'displayModeBar': False, 'responsive': True})
+    html = fig.to_html(full_html=False, include_plotlyjs=False, config={'displayModeBar': False, 'responsive': True})
+    # A module runs after the deferred Plotly file, so the text of the page shows first
+    return html.replace('<script type="text/javascript">', '<script type="module">')
+
+
+@lru_cache
+def compressed_plotly():
+    return gzip.compress(get_plotlyjs().encode())
 
 
 @app.get('/plotly.js')
 def plotly_js():
-    return Response(get_plotlyjs(), mimetype='text/javascript', headers={'Cache-Control': 'max-age=86400'})
+    headers = {'Cache-Control': 'max-age=86400', 'Vary': 'Accept-Encoding'}
+    if not request.accept_encodings['gzip']:
+        return Response(get_plotlyjs(), mimetype='text/javascript', headers=headers)
+    return Response(compressed_plotly(), mimetype='text/javascript', headers={**headers, 'Content-Encoding': 'gzip'})
 
 
 def compare_cells():
@@ -68,7 +80,8 @@ def home():
     pairs, predictions = load_results()
     table = error_table(pairs, predictions)
     stored, cycled = compare_cells()
-    return render_template('home.html', chart=chart(plot_aging(load_checkups()), 460), cells=len(cell_sizes()), stored=stored, cycled=cycled,
+    return render_template('home.html', chart=chart(plot_aging(load_checkups()), 460), cells=len(cell_sizes()),
+                           all_cells=load_checkups()['cell'].nunique(), stored=stored, cycled=cycled,
                            error=table.loc[MODEL, 'all'], baseline=table.loc[SIMPLE_METHODS, 'all'].min())
 
 
@@ -108,22 +121,27 @@ def example_file():
 
 def read_trip_form():
     """Return the two places and the numbers of the trip form, checked."""
-    places = [request.form.get(name, '').strip() for name in ('origin', 'destination')]
-    if not all(places):
-        raise TripError('Enter a start and a destination.')
+    places = []
+    for field, label in (('origin', 'start'), ('destination', 'destination')):
+        place = request.args.get(field, '').strip()
+        if not place:
+            raise TripError(f'Enter a {label}.', field)
+        if len(place) > 200:  # the form's limit, an address typed by hand can be longer
+            raise TripError(f'The {label} must be at most 200 characters.', field)
+        places.append(place)
     numbers = {}
     for name, (label, unit, low, high, _) in TRIP_NUMBERS.items():
-        value = request.form.get(name, type=float)
+        value = request.args.get(name, type=float)
         if value is None or not low <= value <= high:
-            raise TripError(f'{label} must be between {low} and {high} {unit}.')
+            raise TripError(f'{label} must be between {low} and {high}{unit}.', name)
         numbers[name] = value
     return places, numbers
 
 
-@app.route('/range-planner', methods=['GET', 'POST'])
+@app.get('/range-planner')
 def range_planner():
-    page = {'map_html': new_map().get_root().render(), 'numbers': TRIP_NUMBERS, 'form': request.form, 'reserve': RESERVE * 100, 'charge_to': CHARGE_TO * 100}
-    if request.method == 'GET':
+    page = {'map_html': new_map().get_root().render(), 'numbers': TRIP_NUMBERS, 'form': request.args, 'reserve': RESERVE * 100, 'charge_to': CHARGE_TO * 100}
+    if not request.args:
         return render_template('range_planner.html', **page)
     try:
         places, numbers = read_trip_form()
@@ -131,7 +149,7 @@ def range_planner():
         numbers['start_charge'] /= 100
         return render_template('range_planner.html', **page, trip=plan_trip(*places, **numbers))
     except TripError as error:
-        return render_template('range_planner.html', **page, error=str(error)), 400
+        return render_template('range_planner.html', **page, error=str(error), field=error.field), 400
     except (requests.RequestException, GeopyError):
         app.logger.exception('A map service failed')
         return render_template('range_planner.html', **page, error='The free map services did not answer. Wait a minute and try again.'), 502
@@ -158,7 +176,7 @@ def metrics():
     pairs, predictions = load_results()
     measured = (pairs['soh'] - pairs['loss']) * 100
     errors = (predictions[MODEL] - pairs['loss']).abs() * 100
-    bands = pd.cut(measured, [0, 70, 80, 90, 101], labels=['Below 70 %', '70 to 80 %', '80 to 90 %', 'Above 90 %'])
+    bands = pd.cut(measured, [0, 70, 80, 90, 101], labels=['Below 70%', '70 to 80%', '80 to 90%', 'Above 90%'])
     ranges = error_ranges(pairs, predictions)
     table = error_table(pairs, predictions).loc[ranges.index]
     by_group = group_errors(pairs, predictions)

@@ -26,7 +26,11 @@ geocode = lru_cache(RateLimiter(Nominatim(user_agent=HEADERS["User-Agent"], time
 
 
 class TripError(Exception):
-    """A problem the user can fix, with a message to show them."""
+    """A problem the user can fix, with a message to show them and the form field that is wrong, if one is."""
+
+    def __init__(self, message, field=None):
+        super().__init__(message)
+        self.field = field
 
 
 @dataclass
@@ -159,10 +163,10 @@ def build_map(route, stations, stops):
 def plan_trip(origin_name, destination_name, rated_range, health, temperature, start_charge, search_radius):
     """Plan a trip. Health and start_charge are shares from 0 to 1."""
     places = []
-    for name in (origin_name, destination_name):
+    for field, name in (('origin', origin_name), ('destination', destination_name)):
         place = geocode(name)
         if place is None:
-            raise TripError(f'Could not find "{name}". Try adding the city or country.')
+            raise TripError(f'Could not find "{name}". Try adding the city or country.', field)
         places.append(place)
     result = get_route(*places)
     if result is None:

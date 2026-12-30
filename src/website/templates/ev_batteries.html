@@ -1,34 +1,23 @@
 {% extends 'base.html' %}
 {% block title %}EV batteries{% endblock %}
+{% block description %}How electric car batteries lose health when stored or used, and how cold weather cuts range.{% endblock %}
 {% block content %}
 <article>
-  <h1>How EV batteries work and age</h1>
-  <p class="lead">An electric car stores energy in hundreds or thousands of battery cells. Their chemistry decides how much they hold, how fast they charge and how long they last.</p>
-
-  <h2>Common battery types</h2>
-  <div class="scroll"><table>
-    <thead><tr><th>Type</th><th>Strengths</th><th>Weaknesses</th><th>Typical use</th></tr></thead>
-    <tbody>
-      <tr><th>Lithium-ion with nickel (NMC, NCA)</th><td>Stores the most energy for its weight</td><td>Costs more, needs careful temperature control</td><td>Long-range electric cars</td></tr>
-      <tr><th>Lithium iron phosphate (LFP)</th><td>Stable, long life, no nickel or cobalt</td><td>Heavier for the same energy, weaker in the cold</td><td>Standard-range electric cars, home storage</td></tr>
-      <tr><th>Nickel-metal hydride (NiMH)</th><td>Safe and proven</td><td>Stores less energy, loses charge when parked</td><td>Hybrid cars</td></tr>
-      <tr><th>Lead-acid</th><td>Cheap and easy to recycle</td><td>Very heavy, short life</td><td>12-volt starter batteries</td></tr>
-      <tr><th>Solid-state</th><td>Could store more energy and be safer</td><td>Still hard to make at scale</td><td>In development</td></tr>
-    </tbody>
-  </table></div>
+  <h1>How EV batteries age</h1>
+  <p class="lead">What our lab cells and 66 recorded drives show about lost health and lost range.</p>
 
   <h2>What battery health means</h2>
-  <p>Battery health compares what a battery can hold today with what it held when new. If a cell first held 50 Ah and now holds 45 Ah, its health is 90 %. Health is different from charge: a full battery at 90 % health still drives about 10 % less far than a new one.</p>
+  <p>Battery health compares what a battery can hold today with what it held when new. If a cell first held 50 Ah and now holds 45 Ah, its health is 90%. Health is different from charge: a full battery at 90% health still drives about 10% less far than a new one.</p>
 
   <h2>Heat and a high charge age a parked battery</h2>
   <p>Our lab data includes cells that were only stored, at a fixed temperature and charge. This is the health that was left after {{ days }} days, averaged over two cells each.</p>
-  <div class="scroll"><table class="numbers">
-    <thead><tr><th>Temperature</th><th>Charge while stored</th><th>Health left</th></tr></thead>
-    <tbody>{% for temperature, charge, health in storage %}<tr><td>{{ temperature }} °C</td><td>{{ charge }} %</td><td>{{ '%.1f'|format(health) }} %</td></tr>{% endfor %}</tbody>
+  <div class="scroll" role="group" aria-label="Health of stored cells"><table class="numbers">
+    <thead><tr><th scope="col">Temperature</th><th scope="col">Charge while stored</th><th scope="col">Health left</th></tr></thead>
+    <tbody>{% for temperature, charge, health in storage %}<tr><td>{{ temperature }} °C</td><td>{{ charge }}%</td><td>{{ '%.1f'|format(health) }}%</td></tr>{% endfor %}</tbody>
   </table></div>
   <p>At both temperatures, cells stored fuller lost more health. At the same charge, the warmer cells lost more. Cells that were charged and discharged all the time aged much faster than any stored cell.</p>
 
   <h2>Cold cuts the range</h2>
-  <p>In 66 recorded BMW i3 trips, the car used more energy per kilometer as the weather got colder than 20 °C. Heating the cabin and a cold battery are common reasons. This effect goes away when it warms up, so it is not lost health. The <a href="{{ url_for('range_planner') }}">range planner</a> includes it.</p>
+  <p>In 66 recorded BMW i3 trips, the car used more energy per kilometer as the weather got colder than 20 °C. Heating the cabin and a cold battery are common reasons. This effect goes away when it warms up, so it is not lost health. The <a href="{{ url_for('range_planner') }}">trip planner</a> includes it.</p>
 </article>
 {% endblock %}

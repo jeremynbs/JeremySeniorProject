@@ -1,27 +1,34 @@
 {% extends 'base.html' %}
 {% from 'macros.html' import battery %}
-{% block title %}Trip{% endblock %}
+{% block title %}{% if error %}Error: Trip{% elif trip %}{{ form.origin }} to {{ form.destination }}{% else %}Trip{% endif %}{% endblock %}
+{% block description %}Check whether an electric car can make a trip and where to charge on the way.{% endblock %}
+{% set inline = ['origin', 'destination', 'rated_range'] %}
+{% macro mark(name) %}{% if field == name %} id="outcome" aria-invalid="true" aria-describedby="error"{% endif %}{% endmacro %}
+{% macro message() %}<p class="notice error" id="error" role="alert">{{ error }}</p>{% endmacro %}
 {% macro slider(name) %}
 {% set label, unit, low, high, default = numbers[name] %}{% set value = form.get(name, default) %}
-<label class="slider">{{ label }} <span><output>{{ value }}</output> {{ unit }}</span>
+<label class="slider">{{ label }} <span><output aria-live="off">{{ value }}</output>{{ unit }}</span>
   <input type="range" name="{{ name }}" min="{{ low }}" max="{{ high }}" value="{{ value }}"></label>
 {% endmacro %}
 {% block content %}
 <div class="planner">
   <iframe class="map" title="{% if trip %}Map of the route and {{ trip.stations|length }} charging stations{% else %}Map of Taiwan{% endif %}" sandbox="allow-scripts allow-popups" srcdoc="{{ trip.map_html if trip else map_html }}"></iframe>
-  <form method="post" class="panel glass" data-busy="Planning the trip...">
+  <form method="get" class="panel glass" data-busy="Planning the trip...">
     <h1>Can you make the trip?</h1>
-    <label>Start <input name="origin" value="{{ form.origin }}" placeholder="Example: Taipei Main Station" maxlength="200" autocomplete="off" required></label>
-    <label>Destination <input name="destination" value="{{ form.destination }}" placeholder="Example: Tainan Station" maxlength="200" autocomplete="off" required></label>
+    <label>Start <input name="origin" value="{{ form.origin }}" placeholder="Example: Taipei Main Station" maxlength="200" autocomplete="off" required{{ mark('origin') }}></label>
+    {% if field == 'origin' %}{{ message() }}{% endif %}
+    <label>Destination <input name="destination" value="{{ form.destination }}" placeholder="Example: Tainan Station" maxlength="200" autocomplete="off" required{{ mark('destination') }}></label>
+    {% if field == 'destination' %}{{ message() }}{% endif %}
     {% set label, unit, low, high, default = numbers.rated_range %}
-    <label>{{ label }} ({{ unit }}) <input type="number" inputmode="numeric" name="rated_range" min="{{ low }}" max="{{ high }}" step="any" value="{{ form.get('rated_range', default) }}" required></label>
+    <label>{{ label }} ({{ unit|trim }}) <input type="number" inputmode="numeric" name="rated_range" min="{{ low }}" max="{{ high }}" step="any" value="{{ form.get('rated_range', default) }}" required{{ mark('rated_range') }}></label>
+    {% if field == 'rated_range' %}{{ message() }}{% endif %}
     {{ slider('health') }}{{ slider('start_charge') }}{{ slider('temperature') }}{{ slider('search_radius') }}
-    {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+    {% if error and field not in inline %}<div id="outcome" tabindex="-1">{{ message() }}</div>{% endif %}
     <button>Plan Trip</button>
-    <p class="small">Place names are sent to free OpenStreetMap services to find the route.</p>
+    <p class="small">Place names are sent to free OpenStreetMap services to find the route. They are also part of the page address, so you can share the link.</p>
   </form>
     {% if trip %}
-    <section class="panel glass" aria-label="Trip result">
+    <section class="panel glass" id="outcome" tabindex="-1" aria-label="Trip result">
       {% if trip.stops == [] %}
       <h2>Yes, without charging</h2>
       {% elif trip.stops %}
@@ -33,19 +40,19 @@
       <dl class="facts">
         <div><dt>Distance</dt><dd>{{ '%.0f'|format(trip.distance) }} km</dd></div>
         <div><dt>Driving time</dt><dd>{{ (trip.hours * 60)|round|int // 60 }} h {{ (trip.hours * 60)|round|int % 60 }} min</dd></div>
-        <div><dt>Full battery drives</dt><dd>{{ '%.0f'|format(trip.full_range) }} km</dd></div>
+        <div><dt>Range on a full battery</dt><dd>{{ '%.0f'|format(trip.full_range) }} km</dd></div>
       </dl>
       {% if trip.stops is not none %}
       <ol class="itinerary">
-        <li><p><strong>Start</strong> {{ form.origin }}</p><p class="reading">{{ '%.0f'|format((trip.left + trip.needed) * 100) }} %</p>{{ battery((trip.left + trip.needed) * 100, 'charge') }}</li>
+        <li><p><strong>Start</strong> {{ form.origin }}</p><p class="reading">{{ '%.0f'|format((trip.left + trip.needed) * 100) }}%</p>{{ battery((trip.left + trip.needed) * 100, 'charge') }}</li>
         {% for place in trip.itinerary() %}
-        <li><p><strong>{{ place.name }}</strong> {% if place.leave %}after {{ '%.0f'|format(place.km) }} km, charge to {{ '%.0f'|format(place.leave * 100) }} %{% else %}{{ form.destination }}{% endif %}</p>
-          <p class="reading">{{ '%.0f'|format(place.arrive * 100) }} %</p>{{ battery(place.arrive * 100, 'charge') }}</li>
+        <li><p><strong>{{ place.name }}</strong> {% if place.leave %}after {{ '%.0f'|format(place.km) }} km, charge to {{ '%.0f'|format(place.leave * 100) }}%{% else %}{{ form.destination }}{% endif %}</p>
+          <p class="reading">{{ '%.0f'|format(place.arrive * 100) }}%</p>{{ battery(place.arrive * 100, 'charge') }}</li>
         {% endfor %}
       </ol>
       <p class="small">Percentages show the estimated charge on arrival.</p>
       {% endif %}
-      <p class="small">{{ trip.stations|length }} charging stations found near the route, without those known to be for scooters. The plan keeps {{ '%.0f'|format(reserve) }} % in reserve and charges to {{ '%.0f'|format(charge_to) }} % at each stop. It ignores detours, hills, traffic, driving speed and plug types, and OpenStreetMap may miss stations. Check that each charger works for your car before you rely on it. Driving time excludes charging.</p>
+      <p class="small">{{ trip.stations|length }} charging stations found near the route, without those known to be for scooters. The plan keeps {{ '%.0f'|format(reserve) }}% in reserve and charges to {{ '%.0f'|format(charge_to) }}% at each stop. It ignores detours, hills, traffic, driving speed and plug types, and OpenStreetMap may miss stations. Check that each charger works for your car before you rely on it. Driving time excludes charging.</p>
     </section>
     {% endif %}
 </div>
